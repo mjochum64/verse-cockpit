@@ -1,7 +1,7 @@
 # Favoriten des Cockpit-Panels.
 #
 # action  : exakter Name aus der Aktionsliste des Spiels (im Panel unter „Alle Aktionen“
-#           oder per `sc-explorer actions`). Die Liste kommt nur vom laufenden Spiel.
+#           oder per `verse-cockpit actions`). Die Liste kommt nur vom laufenden Spiel.
 # label   : Beschriftung des Buttons – ein Text ("Fahrwerk") oder je Sprache
 #           ({ de = "Fahrwerk", en = "Landing gear" }); fehlt die gewählte Sprache, gilt en bzw. de
 # key     : optionale Taste (wirkt nur, solange das Panel-Fenster den Fokus hat)

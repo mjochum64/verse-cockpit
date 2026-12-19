@@ -1,4 +1,4 @@
-# sc-api-explorer
+# Verse Cockpit
 
 Inoffizielle Werkzeuge für die lokale **Star Citizen Telemetry API** (SDK 5.0.4, Schema `sc.game.telemetry.v1`).
 
@@ -21,8 +21,8 @@ das Schema ändern; dann müssen die Dateien in `proto/` aktualisiert werden.
 ## Einrichtung
 
 ```bash
-git clone <repository-url> sc-api-explorer
-cd sc-api-explorer
+git clone <repository-url> verse-cockpit
+cd verse-cockpit
 python3 -m venv .venv
 .venv/bin/pip install grpcio-tools -e .
 scripts/gen_proto.sh
@@ -39,13 +39,13 @@ Im Spiel unter **Options → Comms, FOIP, VR & Head Tracking**:
 Danach in den Pilotensitz und prüfen:
 
 ```bash
-.venv/bin/sc-explorer check
+.venv/bin/verse-cockpit check
 ```
 
 ## Cockpit-Panel
 
 ```bash
-.venv/bin/sc-explorer panel
+.venv/bin/verse-cockpit panel
 ```
 
 Der Befehl gibt die Adresse aus, z. B. `http://192.168.1.20:8080/`.
@@ -57,7 +57,7 @@ Alternativ koppelt die einmalig ausgegebene URL `…/?token=…` direkt.
 
 Hinweis: Eine mit Safari „Zum Dock hinzufügen“ erstellte Web-App hat eigene Cookies und muss einmal separat gekoppelt werden.
 
-**Alle Geräte abmelden:** `rm ~/.local/state/sc-explorer/panel-token` und das Panel neu starten (neues Token → alle Cookies ungültig).
+**Alle Geräte abmelden:** `rm ~/.local/state/verse-cockpit/panel-token` und das Panel neu starten (neues Token → alle Cookies ungültig).
 
 **Firewall (einmalig, braucht sudo):** Port 8080 nur für das Heimnetz freigeben. Beispiel für firewalld mit dem
 Heimnetz `192.168.1.0/24`:
@@ -69,7 +69,7 @@ sudo firewall-cmd --reload
 ```
 
 **Favoriten und Tasten** stehen in `config/panel.toml`. Die echten Aktionsnamen liefert nur das laufende Spiel:
-`sc-explorer actions` ausgeben lassen bzw. im Panel unter „Alle Aktionen“ nachsehen und dann eintragen.
+`verse-cockpit actions` ausgeben lassen bzw. im Panel unter „Alle Aktionen“ nachsehen und dann eintragen.
 Die mitgelieferten Favoriten sind gegen die Aktionsliste von SC Alpha 5.0.0 geprüft. Selbstzerstörung,
 Schleudersitz, Notausstieg und „Energie aus“ fragen vor dem Auslösen nach.
 Tasten wirken nur, solange das Panel-Fenster den Fokus hat.
@@ -78,21 +78,21 @@ Beschriftungen können zweisprachig sein: `label = { de = "Fahrwerk", en = "Land
 **Sprache:** Die Oberfläche gibt es auf Deutsch und Englisch. Ohne eigene Wahl gilt die Browsersprache (Deutsch bei `de*`, sonst
 Englisch); der Umschalter **DE | EN** oben rechts überschreibt das und wird im Browser gespeichert. Namen aus dem Spiel (Orte,
 Kontrakte, Schiffe) erscheinen so, wie das Spiel sie liefert. Weitere Sprachen: Block in
-`src/sc_explorer/panel/static/i18n.js` kopieren und in `LANGS` eintragen.
+`src/verse_cockpit/panel/static/i18n.js` kopieren und in `LANGS` eintragen.
 
 Sicherheit: Die Verbindung Browser → Panel ist unverschlüsseltes HTTP; der Cookie wäre im Netz mitlesbar. Nur im eigenen
 Heimnetz verwenden. Die Spiel-Passphrase verlässt den Spielrechner nie.
 
 ## Session-Logger
 
-Läuft im Panel mit (oder ohne Panel mit `sc-explorer session record`):
+Läuft im Panel mit (oder ohne Panel mit `verse-cockpit session record`):
 
 ```bash
-.venv/bin/sc-explorer panel --log
-.venv/bin/sc-explorer session list              # alle Sitzungen: Dauer, Bilanz, aUEC/h, Kontrakte, Tode
-.venv/bin/sc-explorer session report [ID]       # Auswertung (Default: letzte Sitzung)
-.venv/bin/sc-explorer session contracts         # Kontrakte über alle Sitzungen nach Titel/Auftraggeber
-.venv/bin/sc-explorer session timeline [ID]     # Zeitleiste
+.venv/bin/verse-cockpit panel --log
+.venv/bin/verse-cockpit session list              # alle Sitzungen: Dauer, Bilanz, aUEC/h, Kontrakte, Tode
+.venv/bin/verse-cockpit session report [ID]       # Auswertung (Default: letzte Sitzung)
+.venv/bin/verse-cockpit session contracts         # Kontrakte über alle Sitzungen nach Titel/Auftraggeber
+.venv/bin/verse-cockpit session timeline [ID]     # Zeitleiste
 ```
 
 **Im Browser:** Im Panel oben rechts auf **Statistik →** klicken (`/stats`). Die Seite zeigt Kennzahlen,
@@ -112,11 +112,11 @@ Grenzen, weil die API nur den *verfolgten* Kontrakt zeigt und weder Abschluss no
 ## Performance-Logger
 
 ```bash
-.venv/bin/sc-explorer perf record --label "proton-9.0 standard"            # Strg+C beendet
-.venv/bin/sc-explorer perf record --label "dlss-quality" --minutes 20 --note "Area18"
-.venv/bin/sc-explorer perf sessions
-.venv/bin/sc-explorer perf report                      # Vergleich pro Label
-.venv/bin/sc-explorer perf report --by-location        # zusätzlich pro Ort
+.venv/bin/verse-cockpit perf record --label "proton-9.0 standard"            # Strg+C beendet
+.venv/bin/verse-cockpit perf record --label "dlss-quality" --minutes 20 --note "Area18"
+.venv/bin/verse-cockpit perf sessions
+.venv/bin/verse-cockpit perf report                      # Vergleich pro Label
+.venv/bin/verse-cockpit perf report --by-location        # zusätzlich pro Ort
 ```
 
 Die Daten liegen in `data/perf.sqlite`. Jedes Sample ist ein ~1-s-Mittelwert des Spiels; P1/P5 sind Perzentile dieser
@@ -125,11 +125,11 @@ Sekundenmittel, keine echten „1 % lows“. Für faire Vergleiche am selben Ort
 ## Testen ohne Spiel
 
 ```bash
-SC_TELEMETRY_PASSPHRASE=test SC_TELEMETRY_ADDR=127.0.0.1:29420 .venv/bin/sc-explorer mock &
-SC_TELEMETRY_PASSPHRASE=test SC_TELEMETRY_ADDR=127.0.0.1:29420 .venv/bin/sc-explorer panel
+SC_TELEMETRY_PASSPHRASE=test SC_TELEMETRY_ADDR=127.0.0.1:29420 .venv/bin/verse-cockpit mock &
+SC_TELEMETRY_PASSPHRASE=test SC_TELEMETRY_ADDR=127.0.0.1:29420 .venv/bin/verse-cockpit panel
 ```
 
-`sc-explorer record datei.jsonl` schneidet echte Frames mit; `sc-explorer mock --replay datei.jsonl` spielt sie ab.
+`verse-cockpit record datei.jsonl` schneidet echte Frames mit; `verse-cockpit mock --replay datei.jsonl` spielt sie ab.
 Mitschnitte enthalten Spielername, Ort und UEC und bleiben lokal (`data/` ist in `.gitignore`).
 
 ## Daten und Datenschutz
@@ -141,8 +141,8 @@ Mitschnitte enthalten Spielername, Ort und UEC und bleiben lokal (`data/` ist in
 - `data/sessions.sqlite` (Session-Logger): Kontostand-Änderungen, verfolgte Kontrakte, Orte, Quantum-Sprünge, Tode,
   Downs und CrimeStat mit Zeitstempel, nie den Spielernamen.
 - `data/perf.sqlite` (Performance-Logger): Leistungswerte, Label, Notiz, Ort und Shard-Name.
-- Mitschnitte von `sc-explorer record` enthalten vollständige Frames, auch Spielername, Ort und Kontostand.
-- Die Daten bleiben, bis du sie löschst. Alles löschen: Ordner `data/` und `~/.local/state/sc-explorer/` entfernen.
+- Mitschnitte von `verse-cockpit record` enthalten vollständige Frames, auch Spielername, Ort und Kontostand.
+- Die Daten bleiben, bis du sie löschst. Alles löschen: Ordner `data/` und `~/.local/state/verse-cockpit/` entfernen.
 
 ## Spielaktionen
 

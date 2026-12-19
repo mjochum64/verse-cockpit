@@ -350,7 +350,7 @@ async def run(client: TelemetryClient, host: str, port: int, token: str, favorit
     await runner.setup()
     await web.TCPSite(runner, host, port).start()
 
-    print(f"[panel] Cockpit-Panel läuft auf {host}:{port}  ({len(panel.favorites)} Favoriten aus {favorites_path})")
+    print(f"[panel] Verse Cockpit läuft auf {host}:{port}  ({len(panel.favorites)} Favoriten aus {favorites_path})")
     hosts = _lan_ips() if host in ("0.0.0.0", "") else [host]
     for ip in hosts:
         print(f"[panel] Gekoppelte Geräte:  http://{ip}:{port}/")

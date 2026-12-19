@@ -2,7 +2,7 @@
 
 Simuliert: Schiffsflug, Quantum-Zyklus (~70 s), Pilot-Vitalwerte, Ort, Kontrakt,
 Debug-Statistiken (1×/s) und einige auslösbare Aktionen. Alternativ spielt
---replay einen Mitschnitt von `sc-explorer record` in Schleife ab.
+--replay einen Mitschnitt von `verse-cockpit record` in Schleife ab.
 
 Die Aktionen sind eine Teilmenge der echten Liste des Spiels (Namen und Kategorien).
 """

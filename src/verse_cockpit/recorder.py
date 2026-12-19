@@ -1,6 +1,6 @@
 """Schneidet den Telemetrie-Stream als JSON Lines mit (eine Zeile pro Frame).
 
-Die Datei kann mit `sc-explorer mock --replay DATEI` wieder abgespielt werden.
+Die Datei kann mit `verse-cockpit mock --replay DATEI` wieder abgespielt werden.
 Mitschnitte bleiben lokal (Lizenz §5) – nicht weitergeben, sie enthalten u. a. Spielername und UEC.
 """
 

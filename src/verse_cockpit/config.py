@@ -5,7 +5,9 @@ import secrets
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
-STATE_DIR = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local" / "state")) / "sc-explorer"
+_STATE_BASE = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local" / "state"))
+STATE_DIR = _STATE_BASE / "verse-cockpit"
+_OLD_STATE_DIR = _STATE_BASE / "sc-explorer"  # Name vor der Umbenennung des Projekts
 DEFAULT_ADDR = "127.0.0.1:2942"
 
 _loaded = False
@@ -53,6 +55,15 @@ def panel_token() -> str:
     if token:
         return token
     path = STATE_DIR / "panel-token"
+    old = _OLD_STATE_DIR / "panel-token"
+    if not path.exists() and old.is_file():
+        # Token aus der Zeit vor der Umbenennung übernehmen, damit gekoppelte Geräte gekoppelt bleiben
+        STATE_DIR.mkdir(parents=True, exist_ok=True)
+        old.replace(path)
+        try:
+            _OLD_STATE_DIR.rmdir()
+        except OSError:
+            pass
     if path.is_file():
         return path.read_text(encoding="utf-8").strip()
     STATE_DIR.mkdir(parents=True, exist_ok=True)

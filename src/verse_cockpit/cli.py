@@ -1,4 +1,4 @@
-"""sc-explorer – Kommandozeile für Cockpit-Panel, Performance-Logger, Mock und Hilfswerkzeuge."""
+"""verse-cockpit – Kommandozeile für Cockpit-Panel, Performance-Logger, Mock und Hilfswerkzeuge."""
 
 import argparse
 import asyncio
@@ -159,7 +159,7 @@ async def cmd_mock(args) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="sc-explorer", description=__doc__)
+    p = argparse.ArgumentParser(prog="verse-cockpit", description=__doc__)
     p.add_argument("--addr", help="Adresse des Telemetrie-Service (Default: SC_TELEMETRY_ADDR bzw. 127.0.0.1:2942)")
     sub = p.add_subparsers(dest="cmd", required=True)
 

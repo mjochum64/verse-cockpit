@@ -1,4 +1,4 @@
-# sc-api-explorer
+# Verse Cockpit
 
 Unofficial tools for the local **Star Citizen telemetry API** (`GameTelemetryService`, SDK `sc-5.0.4`, schema
 `sc.game.telemetry.v1`, game version Alpha 5.0.0).
@@ -34,8 +34,8 @@ updated.
 Linux / macOS:
 
 ```bash
-git clone <repository-url> sc-api-explorer
-cd sc-api-explorer
+git clone <repository-url> verse-cockpit
+cd verse-cockpit
 python3 -m venv .venv
 .venv/bin/pip install grpcio-tools -e .
 scripts/gen_proto.sh
@@ -45,16 +45,16 @@ cp .env.example .env      # then put your passphrase into .env
 Windows (PowerShell, untested):
 
 ```powershell
-git clone <repository-url> sc-api-explorer
-cd sc-api-explorer
+git clone <repository-url> verse-cockpit
+cd verse-cockpit
 py -m venv .venv
 .venv\Scripts\pip install grpcio-tools -e .
-mkdir src\sc_explorer\gen
-.venv\Scripts\python -m grpc_tools.protoc -I proto --python_out=src/sc_explorer/gen --pyi_out=src/sc_explorer/gen --grpc_python_out=src/sc_explorer/gen proto/sc/game/telemetry/v1/api.proto proto/sc/game/telemetry/v1/types.proto
+mkdir src\verse_cockpit\gen
+.venv\Scripts\python -m grpc_tools.protoc -I proto --python_out=src/verse_cockpit/gen --pyi_out=src/verse_cockpit/gen --grpc_python_out=src/verse_cockpit/gen proto/sc/game/telemetry/v1/api.proto proto/sc/game/telemetry/v1/types.proto
 copy .env.example .env
 ```
 
-On Windows, use `.venv\Scripts\sc-explorer` wherever this README says `.venv/bin/sc-explorer`.
+On Windows, use `.venv\Scripts\verse-cockpit` wherever this README says `.venv/bin/verse-cockpit`.
 
 In the game, open **Options → Comms, FOIP, VR & Head Tracking** and scroll to the end:
 
@@ -68,13 +68,13 @@ In the game, open **Options → Comms, FOIP, VR & Head Tracking** and scroll to 
 Then sit in a pilot seat and check the connection:
 
 ```bash
-.venv/bin/sc-explorer check
+.venv/bin/verse-cockpit check
 ```
 
 ## Cockpit panel
 
 ```bash
-.venv/bin/sc-explorer panel
+.venv/bin/verse-cockpit panel
 ```
 
 The command prints the address, for example `http://192.168.1.20:8080/`. Open it on your phone or second computer.
@@ -86,7 +86,7 @@ The URL `…/?token=…` printed at start-up pairs a device directly.
 
 A web app added to the home screen or Dock (Safari) has its own cookies and must be paired separately.
 
-**Unpair all devices:** delete `~/.local/state/sc-explorer/panel-token` and restart the panel. A new token makes all
+**Unpair all devices:** delete `~/.local/state/verse-cockpit/panel-token` and restart the panel. A new token makes all
 existing cookies invalid.
 
 **Firewall:** allow the panel port (default 8080) from your home network only. Example for firewalld, with
@@ -101,7 +101,7 @@ sudo firewall-cmd --reload
 On Windows, allow Python through the firewall for private networks only.
 
 **Favorites and hotkeys** are in `config/panel.toml`. Only the running game knows the real action names: list them
-with `sc-explorer actions` or look under "All actions" in the panel. The included favorites were checked against the
+with `verse-cockpit actions` or look under "All actions" in the panel. The included favorites were checked against the
 action list of Alpha 5.0.0. Self-destruct, eject, emergency exit and "all power off" ask for confirmation.
 Hotkeys work only while the panel window has focus.
 Labels can be given per language: `label = { de = "Fahrwerk", en = "Landing gear" }`. A plain string is used for
@@ -110,7 +110,7 @@ both languages.
 **Language:** if you don't choose a language, the panel follows the browser language (German for `de*`, otherwise
 English). The **DE | EN** switch at the top right overrides it and is stored in the browser. Names from the game
 (locations, contracts, ships) appear as the game sends them. To add a language, copy a block in
-`src/sc_explorer/panel/static/i18n.js` and add it to `LANGS`.
+`src/verse_cockpit/panel/static/i18n.js` and add it to `LANGS`.
 
 **Security:** the connection from the browser to the panel is unencrypted HTTP, so the pairing cookie could be read
 on the network. Use the panel only on a home network you trust. The game passphrase never leaves the computer that
@@ -118,14 +118,14 @@ runs the game.
 
 ## Session logger and statistics
 
-The logger runs inside the panel (or on its own with `sc-explorer session record`):
+The logger runs inside the panel (or on its own with `verse-cockpit session record`):
 
 ```bash
-.venv/bin/sc-explorer panel --log
-.venv/bin/sc-explorer session list              # all sessions: duration, net, aUEC/h, contracts, deaths
-.venv/bin/sc-explorer session report [ID]       # summary (default: last session)
-.venv/bin/sc-explorer session contracts         # contracts across all sessions by title and contractor
-.venv/bin/sc-explorer session timeline [ID]     # timeline
+.venv/bin/verse-cockpit panel --log
+.venv/bin/verse-cockpit session list              # all sessions: duration, net, aUEC/h, contracts, deaths
+.venv/bin/verse-cockpit session report [ID]       # summary (default: last session)
+.venv/bin/verse-cockpit session contracts         # contracts across all sessions by title and contractor
+.venv/bin/verse-cockpit session timeline [ID]     # timeline
 ```
 
 **In the browser:** click **Statistics →** at the top right of the panel (`/stats`). The page shows key figures,
@@ -145,11 +145,11 @@ Limits, because the API shows only the *tracked* contract and reports neither co
 ## Performance logger
 
 ```bash
-.venv/bin/sc-explorer perf record --label "proton-9.0 default"         # Ctrl+C stops
-.venv/bin/sc-explorer perf record --label "dlss-quality" --minutes 20 --note "Area18"
-.venv/bin/sc-explorer perf sessions
-.venv/bin/sc-explorer perf report                      # compare by label
-.venv/bin/sc-explorer perf report --by-location        # also by location
+.venv/bin/verse-cockpit perf record --label "proton-9.0 default"         # Ctrl+C stops
+.venv/bin/verse-cockpit perf record --label "dlss-quality" --minutes 20 --note "Area18"
+.venv/bin/verse-cockpit perf sessions
+.venv/bin/verse-cockpit perf report                      # compare by label
+.venv/bin/verse-cockpit perf report --by-location        # also by location
 ```
 
 Each sample is the game's own average over about one second. P1/P5 are percentiles of these one-second averages,
@@ -158,11 +158,11 @@ not true "1 % lows". For fair comparisons, measure at the same place in a simila
 ## Testing without the game
 
 ```bash
-SC_TELEMETRY_PASSPHRASE=test SC_TELEMETRY_ADDR=127.0.0.1:29420 .venv/bin/sc-explorer mock &
-SC_TELEMETRY_PASSPHRASE=test SC_TELEMETRY_ADDR=127.0.0.1:29420 .venv/bin/sc-explorer panel
+SC_TELEMETRY_PASSPHRASE=test SC_TELEMETRY_ADDR=127.0.0.1:29420 .venv/bin/verse-cockpit mock &
+SC_TELEMETRY_PASSPHRASE=test SC_TELEMETRY_ADDR=127.0.0.1:29420 .venv/bin/verse-cockpit panel
 ```
 
-`sc-explorer record file.jsonl` records real frames; `sc-explorer mock --replay file.jsonl` plays them back.
+`verse-cockpit record file.jsonl` records real frames; `verse-cockpit mock --replay file.jsonl` plays them back.
 
 ## Data and privacy
 
@@ -173,9 +173,9 @@ SC_TELEMETRY_PASSPHRASE=test SC_TELEMETRY_ADDR=127.0.0.1:29420 .venv/bin/sc-expl
 - `data/sessions.sqlite` (session logger) stores balance changes, tracked contracts, locations, quantum jumps, deaths,
   downs and CrimeStat with time stamps. It never stores the player name.
 - `data/perf.sqlite` (performance logger) stores performance values, labels, notes, location and shard name.
-- Recordings from `sc-explorer record` contain complete frames, including player name, location and balance.
+- Recordings from `verse-cockpit record` contain complete frames, including player name, location and balance.
 - Data is kept until you delete it. To delete everything, remove the `data/` folder and
-  `~/.local/state/sc-explorer/`. `data/` and `.env` are excluded from git.
+  `~/.local/state/verse-cockpit/`. `data/` and `.env` are excluded from git.
 
 ## Game actions
 

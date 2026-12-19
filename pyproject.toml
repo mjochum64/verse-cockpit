@@ -1,5 +1,5 @@
 [project]
-name = "sc-api-explorer"
+name = "verse-cockpit"
 version = "0.1.0"
 description = "Unofficial tools for the local Star Citizen telemetry API (cockpit panel, session and performance logger). Not affiliated with RSI or Cloud Imperium Games."
 readme = "README.md"
@@ -16,7 +16,7 @@ dependencies = [
 dev = ["grpcio-tools>=1.70"]
 
 [project.scripts]
-sc-explorer = "sc_explorer.cli:main"
+verse-cockpit = "verse_cockpit.cli:main"
 
 [build-system]
 requires = ["setuptools>=77"]

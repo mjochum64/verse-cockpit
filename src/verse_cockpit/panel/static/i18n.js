@@ -12,7 +12,7 @@ const I18N = {
     "nav.stats": "Statistik →", "nav.cockpit": "← Cockpit",
 
     // Cockpit: Kopfzeile & Verbindung
-    "cockpit.title": "Cockpit-Panel",
+    "cockpit.title": "Verse Cockpit",
     "chip.panel": "Panel: {s}", "chip.game": "Spiel: {s}",
     "panel.connected": "verbunden", "panel.disconnected": "getrennt",
     "conn.connecting": "verbinde …", "conn.connected": "verbunden", "conn.disconnected": "getrennt",
@@ -66,7 +66,7 @@ const I18N = {
 
     // Kopplung
     "pair.title": "Gerät koppeln",
-    "pair.intro": "Dieses Gerät ist noch nicht für das Cockpit-Panel freigegeben. Fordere eine PIN an – sie erscheint im Terminal auf dem Spiele-PC, in dem „sc-explorer panel“ läuft.",
+    "pair.intro": "Dieses Gerät ist noch nicht für das Cockpit-Panel freigegeben. Fordere eine PIN an – sie erscheint im Terminal auf dem Spiele-PC, in dem „verse-cockpit panel“ läuft.",
     "pair.request": "PIN anfordern", "pair.request_again": "Neue PIN anfordern",
     "pair.enter": "PIN aus dem Terminal eingeben (gültig 5 Minuten):", "pair.confirm": "Koppeln",
     "pair.requested": "Die PIN wurde im Terminal auf dem PC angezeigt.", "pair.failed": "Anfrage fehlgeschlagen: {e}",
@@ -104,7 +104,7 @@ const I18N = {
     "ev.ACTOR_SPAWN": "Spawn", "ev.ACTOR_DEAD": "Tod", "ev.ACTOR_ENTER_SEAT": "Sitz betreten", "ev.ACTOR_LEAVE_SEAT": "Sitz verlassen",
     "ev.ACTOR_RESPAWN": "Respawn", "ev.ACTOR_DOWNED": "außer Gefecht",
     "stats.no_data_logging": "Noch keine Sitzung aufgezeichnet – sobald du im Spiel bist, erscheint sie hier.",
-    "stats.no_data": "Noch keine Daten. Panel mit „sc-explorer panel --log“ starten, um Sitzungen aufzuzeichnen.",
+    "stats.no_data": "Noch keine Daten. Panel mit „verse-cockpit panel --log“ starten, um Sitzungen aufzuzeichnen.",
     "stats.load_error": "Fehler beim Laden: {e}",
     "stats.footer": "Ergebnis und Ertrag von Kontrakten sind Schätzungen: Die API meldet weder Abschluss noch Belohnung. Nur verfolgte Kontrakte werden erfasst.",
     "unit.million": "Mio",
@@ -115,7 +115,7 @@ const I18N = {
     "footer.unofficial": "Unofficial tool, not affiliated with Cloud Imperium Games / RSI.",
     "nav.stats": "Statistics →", "nav.cockpit": "← Cockpit",
 
-    "cockpit.title": "Cockpit panel",
+    "cockpit.title": "Verse Cockpit",
     "chip.panel": "Panel: {s}", "chip.game": "Game: {s}",
     "panel.connected": "connected", "panel.disconnected": "disconnected",
     "conn.connecting": "connecting …", "conn.connected": "connected", "conn.disconnected": "disconnected",
@@ -164,7 +164,7 @@ const I18N = {
     "c.objective": "Objective", "c.progress": "Progress", "c.expires": "Expires in", "c.nolimit": "no limit",
 
     "pair.title": "Pair device",
-    "pair.intro": "This device is not yet allowed to use the cockpit panel. Request a PIN – it appears in the terminal on the gaming PC where “sc-explorer panel” is running.",
+    "pair.intro": "This device is not yet allowed to use the cockpit panel. Request a PIN – it appears in the terminal on the gaming PC where “verse-cockpit panel” is running.",
     "pair.request": "Request PIN", "pair.request_again": "Request new PIN",
     "pair.enter": "Enter the PIN from the terminal (valid for 5 minutes):", "pair.confirm": "Pair",
     "pair.requested": "The PIN is shown in the terminal on the PC.", "pair.failed": "Request failed: {e}",
@@ -201,7 +201,7 @@ const I18N = {
     "ev.ACTOR_SPAWN": "spawn", "ev.ACTOR_DEAD": "death", "ev.ACTOR_ENTER_SEAT": "entered seat", "ev.ACTOR_LEAVE_SEAT": "left seat",
     "ev.ACTOR_RESPAWN": "respawn", "ev.ACTOR_DOWNED": "downed",
     "stats.no_data_logging": "No session recorded yet – it appears here once you are in the game.",
-    "stats.no_data": "No data yet. Start the panel with “sc-explorer panel --log” to record sessions.",
+    "stats.no_data": "No data yet. Start the panel with “verse-cockpit panel --log” to record sessions.",
     "stats.load_error": "Loading failed: {e}",
     "stats.footer": "Contract outcome and earnings are estimates: the API reports neither completion nor reward. Only tracked contracts are recorded.",
     "unit.million": "M",

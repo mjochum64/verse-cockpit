@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Erzeugt die Python-Stubs aus proto/ nach src/sc_explorer/gen/.
+# Erzeugt die Python-Stubs aus proto/ nach src/verse_cockpit/gen/.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 PY="${PYTHON:-.venv/bin/python}"
-OUT=src/sc_explorer/gen
+OUT=src/verse_cockpit/gen
 rm -rf "$OUT"
 mkdir -p "$OUT"
 "$PY" -m grpc_tools.protoc -I proto \
