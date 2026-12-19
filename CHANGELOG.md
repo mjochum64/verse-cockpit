@@ -3,6 +3,35 @@
 All notable changes to this project are documented here. Versions follow [Semantic Versioning](https://semver.org/);
 while the version is `0.x`, the project is in beta and anything may change.
 
+## [0.2.0] – 2026-12-19
+
+Tablet layout for the cockpit panel.
+
+**Compatible with:** Star Citizen Alpha 5.0.0, SDK release `sc-5.0.4`, schema `sc.game.telemetry.v1` (unchanged).
+
+### Added
+
+- **Tabs** in the cockpit panel: a tab bar on the left (at the top on narrow screens) with **Overview** (the previous
+  page, unchanged), **Flight**, **Quantum**, **Systems** and **Pilot**, plus links to statistics and fullscreen.
+  - **Flight:** large speed (km/s during quantum travel), heading with compass needle, altitude, radar altitude,
+    vertical speed, G, master mode, landing gear, landed, coupled, hydrogen and boost.
+  - **Quantum:** large arrival time while traveling and spool progress while aligning; state, distance left, speed,
+    destination, spool, calibration and fuel.
+  - **Systems:** large warning panel, power status (power plant, shields, weapons, engines), shield faces, hull.
+  - **Pilot:** location, jurisdiction, CrimeStat and the tracked contract.
+- Favorites can be shown in tabs with `tab = "flight"` or `tab = ["flight", "quantum"]` in `config/panel.toml`.
+  The included favorites are assigned to the tabs.
+- The chosen tab is stored per browser and in the address (`…/#flight`).
+- Fullscreen button for tablets; `?size` shows the screen size the browser reports.
+- Layout sized for a 10.3" Android tablet in landscape; font and button sizes grow with the screen height.
+
+### Known limitations
+
+- The tabs were tested on one Android tablet. iPad and other browsers are untested.
+- The panel cannot keep the screen awake, because browsers allow that only over HTTPS. Raise the screen timeout on
+  the device instead.
+- The limitations of 0.1.0 still apply.
+
 ## [0.1.0] – 2026-12-19
 
 First public release (beta).
@@ -35,4 +64,5 @@ First public release (beta).
 - The panel uses plain HTTP; use it only on a home network you trust.
 - Command-line output is in German.
 
+[0.2.0]: https://github.com/mjochum64/verse-cockpit/releases/tag/v0.2.0
 [0.1.0]: https://github.com/mjochum64/verse-cockpit/releases/tag/v0.1.0

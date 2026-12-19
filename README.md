@@ -17,10 +17,14 @@ Unofficial tools for the local **Star Citizen telemetry API** (`GameTelemetrySer
 <p align="center">
   <img src="docs/images/stats.png" alt="Statistics page" width="92%">
 </p>
+<p align="center">
+  <img src="docs/images/cockpit-tablet.png" alt="Flight tab on a tablet in landscape" width="92%">
+</p>
 <p align="center"><sub>Screenshots from the built-in mock server, not from a real game session.</sub></p>
 
 - **Cockpit panel:** a web page for a phone, tablet or second computer on your home network. It shows live ship,
   quantum, warning-panel, pilot and contract status, and has buttons and hotkeys that trigger game actions.
+  Tabs for flight, quantum, systems and pilot show large values next to the matching buttons, sized for a tablet.
   The interface is in English and German.
 - **Session logger:** records your balance, the tracked contract (with an estimated reward), locations, quantum jumps,
   deaths and CrimeStat. A statistics page in the panel shows the results.
@@ -114,6 +118,17 @@ action list of Alpha 5.0.0. Self-destruct, eject, emergency exit and "all power 
 Hotkeys work only while the panel window has focus.
 Labels can be given per language: `label = { de = "Fahrwerk", en = "Landing gear" }`. A plain string is used for
 both languages.
+
+**Tabs:** the bar on the left (at the top on narrow screens) switches between **Overview** (everything on one
+page), **Flight**, **Quantum**, **Systems** and **Pilot**. Each tab shows large values next to its buttons. To choose
+which favorites appear in a tab, add `tab` to the favorite in `config/panel.toml`, for example `tab = "flight"` or
+`tab = ["flight", "quantum"]`; the overview always shows all of them. The chosen tab is stored in the browser and in
+the address, so `http://<address>:8080/#flight` opens the flight tab directly. Each device remembers its own tab.
+
+**Tablet tips (Android, Chrome):** tap **Fullscreen** at the bottom of the tab bar to hide the address and status
+bars. The panel cannot keep the screen awake (browsers allow that only over HTTPS), so raise the screen timeout in the
+Android display settings. The layout was tested on a 10.3" tablet in landscape (1920 × 1200). Add `?size` to the
+address (`…:8080/?size#flight`) to show the size the browser reports, which helps if something does not fit.
 
 **Language:** if you don't choose a language, the panel follows the browser language (German for `de*`, otherwise
 English). The **DE | EN** switch at the top right overrides it and is stored in the browser. Names from the game

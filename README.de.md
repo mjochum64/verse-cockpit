@@ -14,9 +14,12 @@ Inoffizielle Werkzeuge für die lokale **Star Citizen Telemetry API** (SDK 5.0.4
 <p align="center">
   <img src="docs/images/stats.png" alt="Statistik-Seite" width="92%">
 </p>
+<p align="center">
+  <img src="docs/images/cockpit-tablet.png" alt="Flug-Tab auf einem Tablet im Querformat" width="92%">
+</p>
 <p align="center"><sub>Screenshots aus dem eingebauten Mock-Server (englische Oberfläche), keine echte Spielsitzung.</sub></p>
 
-- **Cockpit-Panel:** Webseite für Handy, Tablet oder Zweitrechner im Heimnetz mit Live-Status (Schiff, Quantum, Warnpanel, Pilot, Kontrakt) und Buttons/Tasten für Spielaktionen
+- **Cockpit-Panel:** Webseite für Handy, Tablet oder Zweitrechner im Heimnetz mit Live-Status (Schiff, Quantum, Warnpanel, Pilot, Kontrakt) und Buttons/Tasten für Spielaktionen; Tabs für Flug, Quantum, Systeme und Pilot zeigen große Werte neben den passenden Buttons, ausgelegt fürs Tablet
 - **Session-Logger:** protokolliert Kontostand, verfolgte Kontrakte (mit geschätztem Ertrag), Orte, Quantum-Sprünge, Tode und CrimeStat
 - **Performance-Logger:** zeichnet FPS, Frametimes, Ping und Server-FPS auf und vergleicht Läufe per Label (z. B. Proton-Versionen)
 - Hilfswerkzeuge: `check`, `actions`, `trigger`, `record` sowie ein **Mock-Server** zum Testen ohne Spiel
@@ -83,6 +86,18 @@ Die mitgelieferten Favoriten sind gegen die Aktionsliste von SC Alpha 5.0.0 gepr
 Schleudersitz, Notausstieg und „Energie aus“ fragen vor dem Auslösen nach.
 Tasten wirken nur, solange das Panel-Fenster den Fokus hat.
 Beschriftungen können zweisprachig sein: `label = { de = "Fahrwerk", en = "Landing gear" }`; ein einfacher Text gilt für beide Sprachen.
+
+**Tabs:** Die Leiste links (auf schmalen Bildschirmen oben) wechselt zwischen **Übersicht** (alles auf einer Seite),
+**Flug**, **Quantum**, **Systeme** und **Pilot**. Jeder Tab zeigt große Werte neben seinen Buttons. Welche Favoriten in
+einem Tab erscheinen, legt `tab` beim Favoriten in `config/panel.toml` fest, z. B. `tab = "flight"` oder
+`tab = ["flight", "quantum"]`; die Übersicht zeigt immer alle. Der gewählte Tab wird im Browser und in der Adresse
+gespeichert, `http://<adresse>:8080/#flight` öffnet also direkt den Flug-Tab. Jedes Gerät merkt sich seinen eigenen Tab.
+
+**Tipps fürs Tablet (Android, Chrome):** Unten in der Tab-Leiste auf **Vollbild** tippen, dann verschwinden Adress- und
+Statusleiste. Das Panel kann das Display nicht wach halten (Browser erlauben das nur über HTTPS); deshalb in den
+Android-Displayeinstellungen die Bildschirm-Zeitsperre hochsetzen. Getestet ist das Layout auf einem 10,3"-Tablet quer
+(1920 × 1200). Mit `?size` in der Adresse (`…:8080/?size#flight`) zeigt das Panel die vom Browser gemeldete Größe an,
+das hilft, wenn etwas nicht passt.
 
 **Sprache:** Die Oberfläche gibt es auf Deutsch und Englisch. Ohne eigene Wahl gilt die Browsersprache (Deutsch bei `de*`, sonst
 Englisch); der Umschalter **DE | EN** oben rechts überschreibt das und wird im Browser gespeichert. Namen aus dem Spiel (Orte,
