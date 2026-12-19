@@ -1,0 +1,87 @@
+# sc-api-explorer
+
+Inoffizielle Werkzeuge für die lokale **Star Citizen Telemetry API** (SDK 5.0.4, Schema `sc.game.telemetry.v1`).
+Nicht von Cloud Imperium Games / RSI. Nur für den eigenen, nicht-kommerziellen Gebrauch (Star Citizen Developer Terms).
+
+- **Cockpit-Panel:** Webseite für MacBook oder Handy im Heimnetz mit Live-Status (Schiff, Quantum, Warnpanel, Pilot, Kontrakt) und Buttons/Tasten für Spielaktionen
+- **Performance-Logger:** zeichnet FPS, Frametimes, Ping und Server-FPS auf und vergleicht Läufe per Label (z. B. Proton-Versionen)
+- Hilfswerkzeuge: `check`, `actions`, `trigger`, `record` sowie ein **Mock-Server** zum Testen ohne Spiel
+
+Doku: [docs/api-overview.md](docs/api-overview.md) · [docs/use-cases.md](docs/use-cases.md)
+
+## Einrichtung
+
+```bash
+cd ~/projekte/sc-api-explorer
+python3 -m venv .venv
+.venv/bin/pip install grpcio-tools -e .
+scripts/gen_proto.sh
+cp .env.example .env      # dann SC_TELEMETRY_PASSPHRASE in .env eintragen
+```
+
+Im Spiel unter **Options → Comms, FOIP, VR & Head Tracking**:
+- **Game Telemetry** = Yes
+- **Game Telemetry Actions** = Yes (für Panel-Buttons)
+- **Game Telemetry Debug Info** = Yes (für den Performance-Logger)
+- **Game Telemetry Passphrase** anklicken → in `.env` eintragen
+- **Local Services Access** auf *Local Only* lassen (das Panel läuft auf demselben PC)
+
+Danach in den Pilotensitz und prüfen:
+
+```bash
+.venv/bin/sc-explorer check
+```
+
+## Cockpit-Panel
+
+```bash
+.venv/bin/sc-explorer panel
+```
+
+Der Befehl gibt die URL mit Zugangstoken aus, z. B. `http://192.168.123.21:8080/?token=…`. Diese URL auf dem
+MacBook bzw. Handy öffnen; als Lesezeichen bzw. „Zum Home-Bildschirm“ läuft sie im Vollbild. Das Token wird beim
+ersten Start erzeugt und unter `~/.local/state/sc-explorer/panel-token` gespeichert; alternativ `SC_PANEL_TOKEN` in `.env` setzen.
+
+**Firewall (einmalig, braucht sudo):** Port 8080 nur für das Heimnetz freigeben (Zone `public`, Interface `enp74s0`):
+
+```bash
+sudo firewall-cmd --permanent --zone=public \
+  --add-rich-rule='rule family="ipv4" source address="192.168.123.0/24" port port="8080" protocol="tcp" accept'
+sudo firewall-cmd --reload
+```
+
+**Favoriten und Tasten** stehen in `config/panel.toml`. Die echten Aktionsnamen liefert nur das laufende Spiel:
+`sc-explorer actions` ausgeben lassen bzw. im Panel unter „Alle Aktionen“ nachsehen und dann eintragen.
+Die `mock_…`-Einträge sind nur zum Testen gedacht und erscheinen gegen das echte Spiel ausgegraut.
+Tasten wirken nur, solange das Panel-Fenster auf dem Mac den Fokus hat.
+
+Sicherheit: Die Verbindung Browser → Panel ist unverschlüsseltes HTTP mit Token in der URL. Nur im eigenen Heimnetz
+verwenden. Die Spiel-Passphrase verlässt den PC nie.
+
+## Performance-Logger
+
+```bash
+.venv/bin/sc-explorer perf record --label "proton-9.0 standard"            # Strg+C beendet
+.venv/bin/sc-explorer perf record --label "proton-ge-10 dxvk-async" --minutes 20 --note "Area18"
+.venv/bin/sc-explorer perf sessions
+.venv/bin/sc-explorer perf report                      # Vergleich pro Label
+.venv/bin/sc-explorer perf report --by-location        # zusätzlich pro Ort
+```
+
+Die Daten liegen in `data/perf.sqlite`. Jedes Sample ist ein ~1-s-Mittelwert des Spiels; P1/P5 sind Perzentile dieser
+Sekundenmittel, keine echten „1 % lows“. Für faire Vergleiche am selben Ort und in ähnlicher Situation messen.
+
+## Testen ohne Spiel
+
+```bash
+SC_TELEMETRY_PASSPHRASE=test SC_TELEMETRY_ADDR=127.0.0.1:29420 .venv/bin/sc-explorer mock &
+SC_TELEMETRY_PASSPHRASE=test SC_TELEMETRY_ADDR=127.0.0.1:29420 .venv/bin/sc-explorer panel
+```
+
+`sc-explorer record datei.jsonl` schneidet echte Frames mit; `sc-explorer mock --replay datei.jsonl` spielt sie ab.
+Mitschnitte enthalten Spielername, Ort und UEC und bleiben lokal (`data/` ist in `.gitignore`).
+
+## Lizenzgrenzen (Kurzfassung)
+
+Aktionen werden nur auf Klick bzw. Tastendruck des Spielers gesendet; Telemetrie aktualisiert nur die Anzeige und löst
+nie selbst eine Aktion aus. Keine Weitergabe von Telemetrie an Dritte. Details: `docs/api-overview.md`.

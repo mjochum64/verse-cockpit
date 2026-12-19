@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>SC Cockpit-Panel</title>
+<style>
+  :root {
+    --bg: #0b0f14; --panel: #121922; --line: #223040; --text: #d6e2ee; --dim: #7a8ea3;
+    --accent: #3fb6ff; --ok: #39d98a; --warn: #ffb020; --bad: #ff4d5e; --off: #4a5868;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.35 system-ui, -apple-system, "Segoe UI", sans-serif;
+         padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+  header { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--bg); z-index: 2; }
+  header h1 { font-size: 15px; margin: 0; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+  .chip { padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--dim); font-size: 12px; white-space: nowrap; }
+  .chip.ok { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 50%, transparent); }
+  .chip.warn { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 50%, transparent); }
+  .chip.bad { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 50%, transparent); }
+  .spacer { flex: 1; }
+  main { display: grid; grid-template-columns: minmax(320px, 1fr) minmax(320px, 1.1fr); gap: 12px; padding: 12px; }
+  @media (max-width: 820px) { main { grid-template-columns: 1fr; } #controls { order: -1; } .hint, kbd { display: none; } }
+  section.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; }
+  section.card h2 { margin: 0 0 8px; font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--dim); font-weight: 600; display: flex; justify-content: space-between; }
+  .kv { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; }
+  .kv .k { color: var(--dim); }
+  .kv .v { text-align: right; font-variant-numeric: tabular-nums; }
+  .big { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .bar { height: 8px; background: #1c2733; border-radius: 4px; overflow: hidden; margin-top: 3px; }
+  .bar > i { display: block; height: 100%; background: var(--accent); }
+  .bar.low > i { background: var(--warn); } .bar.crit > i { background: var(--bad); }
+  .meters { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px 14px; margin-top: 8px; }
+  .meter .lbl { display: flex; justify-content: space-between; color: var(--dim); font-size: 12px; }
+  .ann { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+  .ann span { text-align: center; padding: 4px 0; border-radius: 4px; font-size: 11px; font-weight: 700; letter-spacing: .05em; background: #18222d; color: var(--off); }
+  .ann .NOMINAL { color: var(--ok); } .ann .MINOR_ON { background: var(--warn); color: #000; } .ann .MAJOR_ON { background: var(--bad); color: #fff; }
+  .ann .MINOR_FLASHING { background: var(--warn); color: #000; animation: blink 1s steps(2) infinite; }
+  .ann .MAJOR_FLASHING { background: var(--bad); color: #fff; animation: blink .6s steps(2) infinite; }
+  @keyframes blink { 50% { opacity: .25; } }
+  .favs { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+  button.act { appearance: none; border: 1px solid var(--line); background: #16202b; color: var(--text); border-radius: 8px; padding: 10px; text-align: left; cursor: pointer; font: inherit; touch-action: manipulation; position: relative; min-height: 64px; }
+  button.act:hover:not(:disabled) { border-color: var(--accent); }
+  button.act:active:not(:disabled) { transform: translateY(1px); }
+  button.act:disabled { opacity: .35; cursor: not-allowed; }
+  button.act .t { font-weight: 600; display: block; }
+  button.act .s { display: block; font-size: 12px; color: var(--dim); margin-top: 4px; }
+  button.act .s.on { color: var(--ok); } button.act .s.mid { color: var(--warn); }
+  button.act kbd { position: absolute; top: 6px; right: 8px; font: 11px ui-monospace, monospace; color: var(--dim); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
+  button.act.flash-ok { border-color: var(--ok); } button.act.flash-bad { border-color: var(--bad); }
+  .small button.act { min-height: 0; padding: 6px 8px; }
+  details { border-top: 1px solid var(--line); padding: 6px 0; }
+  details summary { cursor: pointer; color: var(--dim); }
+  .grid-small { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px; margin-top: 6px; }
+  input[type=search] { width: 100%; background: #0f151c; border: 1px solid var(--line); color: var(--text); border-radius: 6px; padding: 6px 8px; font: inherit; margin-bottom: 6px; }
+  #log { font: 12px ui-monospace, monospace; max-height: 140px; overflow: auto; color: var(--dim); }
+  #log .ok { color: var(--ok); } #log .bad { color: var(--bad); } #log .warn { color: var(--warn); }
+  .muted { color: var(--dim); } .warn-t { color: var(--warn); } .bad-t { color: var(--bad); } .ok-t { color: var(--ok); }
+  footer { color: var(--dim); font-size: 11px; padding: 0 14px 14px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Cockpit-Panel</h1>
+  <span id="c-ws" class="chip">Panel: –</span>
+  <span id="c-game" class="chip">Spiel: –</span>
+  <span id="c-state" class="chip">–</span>
+  <span class="spacer"></span>
+  <span id="c-perf" class="chip muted">–</span>
+</header>
+
+<main>
+  <div id="status">
+    <section class="card"><h2><span>Schiff</span><span id="v-name" class="muted"></span></h2><div id="vehicle" class="muted">Kein Fahrzeug</div></section>
+    <section class="card"><h2>Quantum</h2><div id="quantum" class="muted">–</div></section>
+    <section class="card"><h2>Warnpanel</h2><div id="ann" class="ann"></div></section>
+    <section class="card"><h2><span>Pilot</span><span id="p-name" class="muted"></span></h2><div id="actor" class="muted">Keine Spielfigur</div></section>
+    <section class="card"><h2>Kontrakt</h2><div id="contract" class="muted">Kein verfolgter Kontrakt</div></section>
+  </div>
+
+  <div id="controls">
+    <section class="card"><h2><span>Favoriten</span><span class="muted hint" style="text-transform:none;letter-spacing:0">Tasten wirken, solange dieses Fenster den Fokus hat</span></h2>
+      <div id="favs" class="favs"><span class="muted">Warte auf Aktionsliste …</span></div></section>
+    <section class="card small"><h2><span>Alle Aktionen</span><button id="refresh" class="act" style="min-height:0;padding:2px 8px">Neu laden</button></h2>
+      <input id="filter" type="search" placeholder="Filtern …" autocomplete="off">
+      <div id="all" class="muted">–</div></section>
+    <section class="card"><h2>Protokoll</h2><div id="log"></div></section>
+  </div>
+</main>
+<footer>Inoffizielles Tool, nicht von Cloud Imperium Games / RSI. Aktionen werden nur auf deinen Klick bzw. Tastendruck gesendet.</footer>
+
+<script>
+"use strict";
+const token = new URLSearchParams(location.search).get("token") || "";
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const short = (s, prefix) => (s || "").replace(prefix, "");
+const num = (v) => (v === undefined || v === null ? null : Number(v));
+
+let ws = null, frame = null, actions = [], favorites = [], live = new Set(), actionsError = "";
+
+// ---------- Statusquellen für Favoriten (config/panel.toml: status = "...") ----------
+const vs = (f) => f?.vehicle?.state;
+const DEPLOY = { DEPLOYED: ["ausgefahren", "on"], RETRACTED: ["eingefahren", "off"], DEPLOYING: ["fährt aus …", "mid"], RETRACTING: ["fährt ein …", "mid"] };
+function deploy(v) { const s = short(v, "VEHICLE_COMPONENT_DEPLOYMENT_STATE_"); return DEPLOY[s] || (v ? [s, ""] : null); }
+const STATUS = {
+  gear: (f) => deploy(vs(f)?.flight?.state?.gear),
+  vtol: (f) => deploy(vs(f)?.flight?.state?.vtol),
+  transformation: (f) => deploy(vs(f)?.flight?.state?.transformation),
+  lights: (f) => vs(f) ? (vs(f).lights_enabled ? ["an", "on"] : ["aus", "off"]) : null,
+  doors_open: (f) => { const s = short(vs(f)?.doors?.open_state, "DOOR_OPEN_STATE_"); return s ? (s === "OPENED" ? ["offen", "on"] : ["zu", "off"]) : null; },
+  doors_locked: (f) => { const s = short(vs(f)?.doors?.lock_state, "DOOR_LOCK_STATE_"); return s ? (s === "LOCKED" ? ["verriegelt", "on"] : ["entriegelt", "off"]) : null; },
+  master_mode: (f) => { const m = vs(f)?.master_mode; if (!m) return null; const s = short(m.mode, "VEHICLE_MASTER_MODE_"); return [s + (m.spooled ? "" : " (spoolt)"), m.spooled ? "on" : "mid"]; },
+  quantum: (f) => { const s = short(vs(f)?.quantum_travel?.state, "QUANTUM_TRAVEL_STATE_"); return s ? [s, s === "TRAVELING" ? "on" : ""] : null; },
+};
+function statusOf(src, f) {
+  if (!src || !f) return null;
+  if (STATUS[src]) return STATUS[src](f);
+  if (src.startsWith("master_mode:")) { const m = vs(f)?.master_mode; if (!m) return null; const want = src.slice(12).toUpperCase(), cur = short(m.mode, "VEHICLE_MASTER_MODE_");
+    return cur === want ? [m.spooled ? "aktiv" : "spoolt …", m.spooled ? "on" : "mid"] : ["aktuell: " + cur, "off"]; }
+  if (src.startsWith("power.")) { const p = vs(f)?.power; if (!p) return null; return p[src.slice(6)] ? ["an", "on"] : ["aus", "off"]; }
+  if (src.startsWith("ifcs.")) { const a = vs(f)?.flight?.settings?.["ifcs_" + src.slice(5)]; if (!a) return null; return a.active ? ["aktiv", "on"] : [a.enabled ? "inaktiv" : "n. v.", "off"]; }
+  return ["? " + src, ""];
+}
+
+// ---------- WebSocket ----------
+function connect() {
+  const proto = location.protocol === "https:" ? "wss" : "ws";
+  ws = new WebSocket(`${proto}://${location.host}/ws?token=${encodeURIComponent(token)}`);
+  ws.onopen = () => setChip("c-ws", "Panel: verbunden", "ok");
+  ws.onclose = () => { setChip("c-ws", "Panel: getrennt", "bad"); setTimeout(connect, 2000); };
+  ws.onmessage = (ev) => {
+    const m = JSON.parse(ev.data);
+    if (m.type === "frame") { frame = m.frame; renderFrame(); }
+    else if (m.type === "conn") renderConn(m);
+    else if (m.type === "actions") { actions = m.actions; favorites = m.favorites; actionsError = m.error; live = new Set(actions.map((a) => a.action)); renderActions(); }
+    else if (m.type === "result") onResult(m);
+  };
+}
+function send(obj) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(obj)); }
+function setChip(id, text, cls) { const el = $(id); el.textContent = text; el.className = "chip " + (cls || ""); }
+
+const CONN = { connecting: ["verbinde …", "warn"], connected: ["verbunden", "ok"], disconnected: ["getrennt", "bad"], auth_error: ["Passphrase abgelehnt", "bad"], starting: ["startet", "warn"] };
+function renderConn(m) {
+  const [t, c] = CONN[m.state] || [m.state, ""];
+  setChip("c-game", "Spiel: " + t, c);
+  $("c-game").title = m.detail || "";
+  if (m.state !== "connected") log(`Spiel: ${t} ${m.detail || ""}`, c === "bad" ? "bad" : "warn");
+}
+
+// ---------- Aktionen ----------
+const RESULT = { ok: ["ausgelöst", "ok"], rate_limited: ["zu schnell", "warn"], map_inactive: ["hier nicht verfügbar", "warn"],
+  filtered: ["vom Spiel blockiert", "warn"], unknown_action: ["unbekannt / nicht erlaubt", "bad"], hold_not_allowed: ["Halten nicht erlaubt", "bad"],
+  failed: ["fehlgeschlagen", "bad"], unspecified: ["unbekannt", "bad"], error: ["Fehler", "bad"] };
+
+function trigger(action, holdMs) {
+  if (!live.has(action)) { log(`${action}: nicht in der Aktionsliste des Spiels`, "bad"); return; }
+  send({ type: "trigger", action, hold_ms: holdMs || undefined });
+}
+function onResult(m) {
+  const [t, c] = RESULT[m.status] || [m.status, "bad"];
+  log(`${m.action} → ${t}${m.message ? " (" + m.message + ")" : ""}`, c);
+  document.querySelectorAll(`button[data-action="${CSS.escape(m.action)}"]`).forEach((b) => {
+    b.classList.add(c === "ok" ? "flash-ok" : "flash-bad");
+    setTimeout(() => b.classList.remove("flash-ok", "flash-bad"), 700);
+  });
+}
+
+function renderActions() {
+  const fav = $("favs");
+  fav.innerHTML = "";
+  if (!favorites.length) fav.innerHTML = '<span class="muted">Keine Favoriten – in config/panel.toml eintragen.</span>';
+  for (const f of favorites) {
+    const b = document.createElement("button");
+    b.className = "act"; b.dataset.action = f.action; b.dataset.status = f.status || "";
+    b.disabled = !live.has(f.action);
+    b.title = f.action + (b.disabled ? " – nicht in der Aktionsliste des Spiels" : "");
+    b.innerHTML = `<span class="t">${esc(f.label)}</span><span class="s">${b.disabled ? "nicht verfügbar" : ""}</span>` + (f.key ? `<kbd>${esc(f.key.toUpperCase())}</kbd>` : "");
+    b.onclick = () => trigger(f.action, f.hold_ms);
+    fav.appendChild(b);
+  }
+  renderAll();
+  updateFavStatus();
+}
+
+function renderAll() {
+  const q = $("filter").value.trim().toLowerCase();
+  const box = $("all");
+  if (actionsError) { box.innerHTML = `<span class="bad-t">${esc(actionsError)}</span>`; return; }
+  if (!actions.length) { box.innerHTML = '<span class="muted">Noch keine Aktionsliste (Spiel verbunden? „Game Telemetry Actions“ = Yes?)</span>'; return; }
+  const groups = {};
+  for (const a of actions) if (!q || a.action.toLowerCase().includes(q) || a.category.toLowerCase().includes(q)) (groups[a.category || "ohne Kategorie"] ||= []).push(a);
+  const open = new Set([...box.querySelectorAll("details[open]")].map((d) => d.dataset.cat));
+  box.innerHTML = "";
+  for (const [cat, list] of Object.entries(groups)) {
+    const d = document.createElement("details");
+    d.dataset.cat = cat; d.open = !!q || open.has(cat);
+    d.innerHTML = `<summary>${esc(cat)} <span class="muted">(${list.length})</span></summary>`;
+    const g = document.createElement("div"); g.className = "grid-small";
+    for (const a of list) {
+      const b = document.createElement("button");
+      b.className = "act"; b.dataset.action = a.action;
+      b.innerHTML = `<span class="t">${esc(a.action)}</span>` + (a.holdable ? '<span class="s">haltbar</span>' : "");
+      b.onclick = () => trigger(a.action);
+      g.appendChild(b);
+    }
+    d.appendChild(g); box.appendChild(d);
+  }
+  if (!box.children.length) box.innerHTML = '<span class="muted">Keine Treffer</span>';
+}
+$("filter").addEventListener("input", renderAll);
+$("refresh").onclick = () => send({ type: "refresh_actions" });
+
+document.addEventListener("keydown", (e) => {
+  if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.target instanceof HTMLInputElement) return;
+  const f = favorites.find((x) => x.key && x.key === e.key.toLowerCase());
+  if (f) { e.preventDefault(); trigger(f.action, f.hold_ms); }
+});
+
+function updateFavStatus() {
+  document.querySelectorAll("#favs button.act").forEach((b) => {
+    if (b.disabled) return;
+    const st = statusOf(b.dataset.status, frame);
+    const s = b.querySelector(".s");
+    s.textContent = st ? st[0] : (b.dataset.status ? "–" : "");
+    s.className = "s " + (st ? st[1] : "");
+  });
+}
+
+// ---------- Anzeige ----------
+const pct = (v) => (v === null || v === undefined ? "–" : Math.round(v * 100) + " %");
+function bar(label, ratio, text, invert) {
+  const r = Math.max(0, Math.min(1, ratio ?? 0));
+  const cls = ratio === null || ratio === undefined ? "" : (invert ? (r > .85 ? "crit" : r > .6 ? "low" : "") : (r < .15 ? "crit" : r < .3 ? "low" : ""));
+  return `<div class="meter"><div class="lbl"><span>${label}</span><span>${text ?? pct(ratio)}</span></div><div class="bar ${cls}"><i style="width:${r * 100}%"></i></div></div>`;
+}
+function fmtDur(s) { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(x).padStart(2, "0"); }
+function fmtDist(m) { if (m === null) return "–"; if (m > 1e9) return (m / 1e9).toFixed(2) + " Gm"; if (m > 1e6) return (m / 1e6).toFixed(1) + " Mm"; if (m > 1e3) return (m / 1e3).toFixed(1) + " km"; return Math.round(m) + " m"; }
+function fmtUec(v) { return Number(v || 0).toLocaleString("de-DE") + " aUEC"; }
+
+function renderFrame() {
+  const f = frame, g = f.game || {};
+  const gs = short(g.state, "GAME_STATE_");
+  setChip("c-state", (gs || "–") + (g.menu_open ? " · Menü" : ""), gs === "IN_GAME" && !g.menu_open ? "ok" : "warn");
+  const d = g.debug;
+  $("c-perf").textContent = d ? `${Number(d.fps).toFixed(0)} FPS · ${d.network ? Math.round(d.network.ping_ms) + " ms" : "–"}${d.shard_name ? " · " + d.shard_name : ""}` : "Debug-Info aus";
+
+  const v = vs(f);
+  $("v-name").textContent = v ? v.name : "";
+  if (!v) { $("vehicle").innerHTML = "Kein Fahrzeug"; $("vehicle").className = "muted"; $("quantum").innerHTML = "–"; $("ann").innerHTML = ""; }
+  else {
+    const ins = v.flight?.instruments || {};
+    const sh = v.shields;
+    const faces = sh?.faces?.length ? sh.faces.map((x) => Math.round(x * 100)).join(" / ") + " %" : "";
+    $("vehicle").className = "";
+    $("vehicle").innerHTML = `
+      <div class="kv">
+        <span class="k">Geschwindigkeit</span><span class="v big">${ins.speed !== undefined ? Math.round(ins.speed) + " m/s" : "–"}</span>
+        <span class="k">Kurs</span><span class="v">${ins.heading !== undefined ? Math.round(ins.heading) + "°" : "–"}</span>
+        <span class="k">Höhe / Radar</span><span class="v">${ins.altitude !== undefined ? Math.round(ins.altitude) + " m" : "–"} / ${ins.radar_altitude !== undefined ? Math.round(ins.radar_altitude) + " m" : "–"}</span>
+        <span class="k">Steigrate</span><span class="v">${ins.vertical_speed_indicator !== undefined ? Number(ins.vertical_speed_indicator).toFixed(1) + " m/s" : "–"}</span>
+        <span class="k">G (Spitze)</span><span class="v">${ins.g_meter ? Number(ins.g_meter.current).toFixed(1) + " (" + Number(ins.g_meter.max).toFixed(1) + ")" : "–"}</span>
+        <span class="k">Master-Mode</span><span class="v">${statusOf("master_mode", f)?.[0] ?? "–"}</span>
+        <span class="k">Fahrwerk</span><span class="v">${statusOf("gear", f)?.[0] ?? "–"}</span>
+        <span class="k">Gelandet</span><span class="v">${v.flight?.state?.is_landed ? "ja" : "nein"}</span>
+        ${faces ? `<span class="k">Schilde V/H/L/R</span><span class="v">${faces}</span>` : ""}
+      </div>
+      <div class="meters">
+        ${bar("Wasserstoff", num(ins.hydrogen_fuel))}
+        ${bar("Quantum-Treibstoff", num(ins.quantum_fuel))}
+        ${bar("Hülle", num(v.health))}
+        ${bar("Schilde", sh ? num(sh.level) : null)}
+        ${bar("Boost" + (ins.boost?.critical ? " · KRITISCH" : ""), ins.boost ? num(ins.boost.reserves) : null)}
+      </div>`;
+    const q = v.quantum_travel;
+    if (!q) $("quantum").innerHTML = '<span class="muted">Kein Quantum-Antrieb</span>';
+    else {
+      const qs = short(q.state, "QUANTUM_TRAVEL_STATE_");
+      $("quantum").innerHTML = `<div class="kv">
+        <span class="k">Zustand</span><span class="v ${qs === "TRAVELING" ? "ok-t" : ""}">${qs}</span>
+        <span class="k">Ziel</span><span class="v">${esc(q.destination?.display_name ?? "–")}</span>
+        <span class="k">Ankunft in</span><span class="v big">${q.eta_seconds !== undefined ? fmtDur(q.eta_seconds) : "–"}</span>
+        <span class="k">Restdistanz</span><span class="v">${fmtDist(num(q.remaining_distance_m))}</span>
+      </div>` + (qs === "ALIGNING" ? `<div class="meters">${bar("Spool", num(q.spool_ratio))}${bar("Kalibrierung", num(q.calibration_ratio))}</div>` : "");
+    }
+    const a = v.annunciators;
+    $("ann").innerHTML = a ? ["pwr", "wpn", "thr", "shld", "cool", "qdrv", "radr", "prox", "hit", "misl"]
+      .map((k) => `<span class="${short(a[k], "ANNUNCIATOR_STATE_")}" title="${short(a[k], "ANNUNCIATOR_STATE_")}">${k.toUpperCase()}</span>`).join("") : '<span class="muted">–</span>';
+  }
+
+  const ac = f.actor;
+  $("p-name").textContent = ac?.state?.player_name || "";
+  if (!ac) { $("actor").innerHTML = "Keine Spielfigur"; $("actor").className = "muted"; $("contract").innerHTML = "–"; }
+  else {
+    const vit = ac.vitals || {}, st = ac.state || {}, env = ac.environment || {};
+    const loc = st.location;
+    const g2r = (gg) => (gg && gg.max ? gg.current / gg.max : null);
+    const cs = Number(st.crime_stat || 0);
+    $("actor").className = "";
+    $("actor").innerHTML = `<div class="kv">
+        <span class="k">Ort</span><span class="v">${esc(loc?.hierarchy?.map((x) => x.display_name || x.id).join(" › ") || "–")}</span>
+        <span class="k">Jurisdiktion</span><span class="v">${esc(loc?.jurisdiction?.display_name ?? "–")}${loc?.armistice_zone ? ' · <span class="ok-t">Armistice</span>' : ""}</span>
+        <span class="k">CrimeStat</span><span class="v ${cs ? "bad-t" : ""}">${cs}</span>
+        <span class="k">Guthaben</span><span class="v">${fmtUec(st.uec_balance)}</span>
+        <span class="k">Puls</span><span class="v">${vit.heart_rate !== undefined ? Math.round(vit.heart_rate) + " BPM" : "–"}</span>
+        <span class="k">Außentemp. / Atemluft</span><span class="v">${env.external_temperature !== undefined ? Number(env.external_temperature).toFixed(0) + " °C" : "–"} / ${env.breathable_atmosphere ? "ja" : '<span class="warn-t">nein</span>'}</span>
+      </div>
+      <div class="meters">
+        ${bar("Gesundheit", g2r(vit.health))}${bar("Sauerstoff", g2r(vit.oxygen))}
+        ${bar("Hunger", g2r(vit.hunger))}${bar("Durst", g2r(vit.thirst))}
+      </div>`;
+    const c = st.tracked_contract?.details;
+    if (!st.tracked_contract) $("contract").innerHTML = '<span class="muted">Kein verfolgter Kontrakt</span>';
+    else if (!c) $("contract").innerHTML = '<span class="muted">Details folgen mit der nächsten Revision …</span>';
+    else {
+      const now = Number(f.header?.game_time_unix_ms || Date.now());
+      const left = c.ends_at_unix_ms !== undefined ? (Number(c.ends_at_unix_ms) - now) / 1000 : null;
+      $("contract").innerHTML = `<div class="kv">
+        <span class="k">Titel</span><span class="v">${esc(c.title)}</span>
+        <span class="k">Auftraggeber</span><span class="v">${esc(c.giver_name || "–")}</span>
+        <span class="k">Ziel</span><span class="v">${esc(c.current_objective?.text ?? "–")}</span>
+        <span class="k">Fortschritt</span><span class="v">${c.objectives_completed ?? 0} / ${c.objectives_total ?? 0}</span>
+        <span class="k">Läuft ab in</span><span class="v big ${left !== null && left < 300 ? "bad-t" : ""}">${left === null ? "kein Limit" : fmtDur(left)}</span>
+      </div>`;
+    }
+  }
+  updateFavStatus();
+}
+
+function log(text, cls) {
+  const el = $("log"), row = document.createElement("div");
+  row.className = cls || ""; row.textContent = new Date().toLocaleTimeString("de-DE") + "  " + text;
+  el.prepend(row);
+  while (el.children.length > 100) el.lastChild.remove();
+}
+
+if (!token) document.body.innerHTML = "<p style='padding:20px'>Token fehlt – die vollständige URL aus der Server-Ausgabe öffnen.</p>";
+else connect();
+</script>
+</body>
+</html>

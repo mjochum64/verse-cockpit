@@ -1,0 +1,68 @@
+# Favoriten des Cockpit-Panels.
+#
+# action  : exakter Name aus der Aktionsliste des Spiels (im Panel unter „Alle Aktionen“
+#           oder per `sc-explorer actions`). Die Liste kommt nur vom laufenden Spiel.
+# label   : Beschriftung des Buttons
+# key     : optionale Taste (wirkt nur, solange das Panel-Fenster den Fokus hat)
+# status  : optionale Statusanzeige aus der Telemetrie:
+#           gear, vtol, transformation, lights, doors_open, doors_locked, quantum,
+#           master_mode (zeigt Modus) bzw. master_mode:<NAVIGATION|SCM|STEALTH> (grün, wenn genau dieser aktiv),
+#           power.<powerplants|engines|weapons|coolers|life_support|gravity_generators|sensors|shield_generators|shield_emitters>,
+#           ifcs.<coupled|esp|gravity_compensation|g_safe|cruise_mode|speed_limiter|proximity_assist|stability|core|...>
+# hold_ms : optional, nur für „haltbare“ Aktionen (max. 10000)
+#
+# Die Namen unten stehen in der SDK-Doku. Alle weiteren Namen (Lichter, Türen, Energie …)
+# erst nach dem ersten Start mit dem echten Spiel aus der Liste übernehmen.
+# Favoriten, die das Spiel nicht kennt, erscheinen ausgegraut.
+
+[[favorite]]
+action = "v_toggle_landing_system"
+label = "Fahrwerk"
+key = "g"
+status = "gear"
+
+[[favorite]]
+action = "v_master_mode_set_scm"
+label = "SCM-Modus"
+key = "1"
+status = "master_mode:SCM"
+
+[[favorite]]
+action = "v_master_mode_set_stealth"
+label = "Stealth-Modus"
+key = "2"
+status = "master_mode:STEALTH"
+
+[[favorite]]
+action = "v_invoke_ping"
+label = "Scan-Ping"
+key = "p"
+
+[[favorite]]
+action = "v_ifcs_reset_gmeter_max"
+label = "G-Spitze zurücksetzen"
+
+# --- Nur im Mock vorhanden (zum Testen); nach dem ersten echten Start durch echte Namen ersetzen ---
+
+[[favorite]]
+action = "mock_toggle_lights"
+label = "Lichter (Mock)"
+key = "l"
+status = "lights"
+
+[[favorite]]
+action = "mock_toggle_doors"
+label = "Türen (Mock)"
+key = "t"
+status = "doors_open"
+
+[[favorite]]
+action = "mock_toggle_power_shields"
+label = "Schilde (Mock)"
+status = "power.shield_generators"
+
+[[favorite]]
+action = "mock_toggle_coupled"
+label = "Coupled (Mock)"
+key = "c"
+status = "ifcs.coupled"

@@ -1,3 +1,6 @@
 .env
 __pycache__/
 .venv/
+*.egg-info/
+src/sc_explorer/gen/
+data/

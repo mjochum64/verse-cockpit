@@ -1,0 +1,23 @@
+[project]
+name = "sc-api-explorer"
+version = "0.1.0"
+description = "Inoffizielle Werkzeuge für die lokale Star Citizen Telemetry API (Cockpit-Panel, Performance-Logger)"
+requires-python = ">=3.12"
+dependencies = [
+    "grpcio>=1.70",
+    "protobuf>=5.29",
+    "aiohttp>=3.10",
+]
+
+[project.optional-dependencies]
+dev = ["grpcio-tools>=1.70"]
+
+[project.scripts]
+sc-explorer = "sc_explorer.cli:main"
+
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]

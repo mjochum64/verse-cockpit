@@ -1,0 +1,202 @@
+"""sc-explorer – Kommandozeile für Cockpit-Panel, Performance-Logger, Mock und Hilfswerkzeuge."""
+
+import argparse
+import asyncio
+import sys
+from pathlib import Path
+
+import grpc
+
+from . import config
+from .client import AuthError, TelemetryClient, describe_rpc_error, status_name
+
+DEFAULT_DB = config.PROJECT_ROOT / "data" / "perf.sqlite"
+DEFAULT_FAVORITES = config.PROJECT_ROOT / "config" / "panel.toml"
+
+
+def _client(args) -> TelemetryClient:
+    return TelemetryClient(args.addr or config.telemetry_addr(), config.passphrase())
+
+
+async def cmd_check(args) -> int:
+    """Einmal verbinden, ersten Frame zusammenfassen, Aktionsliste abfragen."""
+    client = _client(args)
+    print(f"Verbinde mit {client.addr} …")
+    try:
+        frame = None
+        async for f in client.frames(reconnect=False):
+            frame = f
+            break
+        if frame is None:
+            print("FEHLER: Stream ohne Frame beendet")
+            return 1
+        from .proto import types_pb2
+        print(f"OK: Frame #{frame.header.sequence}, Spielzustand {types_pb2.GameState.Name(frame.game.state)}, "
+              f"Spielmodus {frame.game.game_mode or '–'}")
+        print(f"  Spielfigur: {'ja' if frame.HasField('actor') else 'nein'} | "
+              f"Fahrzeug: {frame.vehicle.state.name if frame.HasField('vehicle') else 'nein'} | "
+              f"Debug-Info: {'ja' if frame.game.HasField('debug') else 'nein (für Performance-Logger einschalten)'}")
+        try:
+            actions = await client.list_actions()
+            print(f"  Auslösbare Aktionen: {len(actions)}")
+        except grpc.aio.AioRpcError as err:
+            print(f"  Aktionsliste: {describe_rpc_error(err)}")
+        return 0
+    except grpc.aio.AioRpcError as err:
+        print(f"FEHLER: {describe_rpc_error(err)}")
+        return 1
+    finally:
+        await client.close()
+
+
+async def cmd_actions(args) -> int:
+    client = _client(args)
+    try:
+        actions = await client.list_actions()
+    except grpc.aio.AioRpcError as err:
+        print(f"FEHLER: {describe_rpc_error(err)}")
+        return 1
+    finally:
+        await client.close()
+    for a in sorted(actions, key=lambda a: (a.category, a.action_name)):
+        print(f"{a.category:30} {a.action_name}{'  [haltbar]' if a.holdable else ''}")
+    print(f"\n{len(actions)} Aktionen")
+    return 0
+
+
+async def cmd_trigger(args) -> int:
+    client = _client(args)
+    try:
+        resp = await client.trigger(args.action, args.hold)
+    except grpc.aio.AioRpcError as err:
+        print(f"FEHLER: {describe_rpc_error(err)}")
+        return 1
+    finally:
+        await client.close()
+    status = status_name(resp.status)
+    print(f"{args.action} → {status}{(' – ' + resp.message) if resp.message else ''}")
+    return 0 if status == "ok" else 2
+
+
+async def cmd_record(args) -> int:
+    from .recorder import record
+    client = _client(args)
+    try:
+        await record(client, Path(args.out), args.seconds)
+    finally:
+        await client.close()
+    return 0
+
+
+async def cmd_perf_record(args) -> int:
+    from .perflog import record
+    client = _client(args)
+    try:
+        await record(client, Path(args.db), args.label, args.minutes, args.note)
+    finally:
+        await client.close()
+    return 0
+
+
+def cmd_perf_report(args) -> int:
+    from .perflog import report
+    print(report(Path(args.db), args.label, args.by_location, args.all))
+    return 0
+
+
+def cmd_perf_sessions(args) -> int:
+    from .perflog import list_sessions
+    print(list_sessions(Path(args.db)))
+    return 0
+
+
+async def cmd_panel(args) -> int:
+    from .panel.server import run
+    client = _client(args)
+    host = args.host or config.get("SC_PANEL_HOST") or "0.0.0.0"
+    port = args.port or int(config.get("SC_PANEL_PORT") or 8080)
+    try:
+        await run(client, host, port, config.panel_token(), Path(args.favorites))
+    finally:
+        await client.close()
+    return 0
+
+
+async def cmd_mock(args) -> int:
+    from .mock_server import serve
+    passphrase = args.passphrase or config.passphrase()
+    if not passphrase:
+        print("FEHLER: --passphrase angeben oder SC_TELEMETRY_PASSPHRASE setzen")
+        return 1
+    await serve(args.addr or config.telemetry_addr(), passphrase, args.interval_ms, not args.no_actions,
+                Path(args.replay) if args.replay else None)
+    return 0
+
+
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(prog="sc-explorer", description=__doc__)
+    p.add_argument("--addr", help="Adresse des Telemetrie-Service (Default: SC_TELEMETRY_ADDR bzw. 127.0.0.1:2942)")
+    sub = p.add_subparsers(dest="cmd", required=True)
+
+    sub.add_parser("check", help="Verbindung zum Spiel testen").set_defaults(func=cmd_check)
+    sub.add_parser("actions", help="auslösbare Aktionen auflisten").set_defaults(func=cmd_actions)
+
+    t = sub.add_parser("trigger", help="eine Aktion einmal auslösen")
+    t.add_argument("action")
+    t.add_argument("--hold", type=int, metavar="MS", help="halten (nur haltbare Aktionen, max. 10000)")
+    t.set_defaults(func=cmd_trigger)
+
+    r = sub.add_parser("record", help="Rohdaten-Stream als JSON Lines mitschneiden")
+    r.add_argument("out")
+    r.add_argument("--seconds", type=float)
+    r.set_defaults(func=cmd_record)
+
+    perf = sub.add_parser("perf", help="Performance-Logger").add_subparsers(dest="perf_cmd", required=True)
+    pr = perf.add_parser("record", help="Aufzeichnung starten (Strg+C beendet)")
+    pr.add_argument("--label", required=True, help='z. B. "proton-ge-10 dxvk-async"')
+    pr.add_argument("--minutes", type=float)
+    pr.add_argument("--note")
+    pr.add_argument("--db", default=str(DEFAULT_DB))
+    pr.set_defaults(func=cmd_perf_record)
+    rp = perf.add_parser("report", help="Läufe pro Label vergleichen")
+    rp.add_argument("--label", action="append", help="nur diese Labels (mehrfach möglich)")
+    rp.add_argument("--by-location", action="store_true", help="zusätzlich nach Ort aufschlüsseln")
+    rp.add_argument("--all", action="store_true", help="auch Menü/Ladebildschirm einbeziehen")
+    rp.add_argument("--db", default=str(DEFAULT_DB))
+    rp.set_defaults(func=cmd_perf_report)
+    ps = perf.add_parser("sessions", help="Aufzeichnungen auflisten")
+    ps.add_argument("--db", default=str(DEFAULT_DB))
+    ps.set_defaults(func=cmd_perf_sessions)
+
+    pa = sub.add_parser("panel", help="Cockpit-Panel (Webserver für Mac/Handy) starten")
+    pa.add_argument("--host")
+    pa.add_argument("--port", type=int)
+    pa.add_argument("--favorites", default=str(DEFAULT_FAVORITES))
+    pa.set_defaults(func=cmd_panel)
+
+    m = sub.add_parser("mock", help="Mock-Server statt Spiel starten (zum Testen)")
+    m.add_argument("--passphrase", help="Default: SC_TELEMETRY_PASSPHRASE")
+    m.add_argument("--interval-ms", type=int, default=50)
+    m.add_argument("--no-actions", action="store_true", help="Game Telemetry Actions = No simulieren")
+    m.add_argument("--replay", help="Mitschnitt aus `record` abspielen")
+    m.set_defaults(func=cmd_mock)
+    return p
+
+
+def main() -> None:
+    args = build_parser().parse_args()
+    sys.stdout.reconfigure(line_buffering=True)  # Server-Logs sofort sichtbar, auch bei Umleitung
+    try:
+        result = args.func(args)
+        if asyncio.iscoroutine(result):
+            result = asyncio.run(result)
+    except AuthError as err:
+        print(f"FEHLER: {err}")
+        result = 1
+    except KeyboardInterrupt:
+        result = 130
+    sys.exit(result or 0)
+
+
+if __name__ == "__main__":
+    main()

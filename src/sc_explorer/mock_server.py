@@ -1,0 +1,344 @@
+"""Mock des GameTelemetryService zum Entwickeln und Testen ohne laufendes Spiel.
+
+Simuliert: Schiffsflug, Quantum-Zyklus (~70 s), Pilot-Vitalwerte, Ort, Kontrakt,
+Debug-Statistiken (1×/s) und einige auslösbare Aktionen. Alternativ spielt
+--replay einen Mitschnitt von `sc-explorer record` in Schleife ab.
+
+Aktionsnamen mit Präfix `mock_` sind erfunden. Die übrigen stammen aus der SDK-Doku,
+die Kategorien aber sind ausgedacht: Die echte Liste kommt nur vom Spiel.
+"""
+
+import asyncio
+import json
+import math
+import random
+import time
+from pathlib import Path
+
+import grpc
+
+from .proto import api_pb2, api_pb2_grpc, dict_to_frame, types_pb2
+
+T = types_pb2
+S = api_pb2.TriggerGameActionStatus
+
+# (action_name, category, holdable)
+MOCK_ACTIONS = [
+    ("v_toggle_landing_system", "mock_vehicle_flight", False),
+    ("v_deploy_landing_system", "mock_vehicle_flight", False),
+    ("v_ifcs_reset_gmeter_max", "mock_vehicle_flight", False),
+    ("v_master_mode_set_scm", "mock_vehicle_master_mode", False),
+    ("v_master_mode_set_stealth", "mock_vehicle_master_mode", False),
+    ("v_invoke_ping", "mock_vehicle_scanning", True),
+    ("mock_master_mode_set_nav", "mock_vehicle_master_mode", False),
+    ("mock_toggle_lights", "mock_vehicle_general", False),
+    ("mock_toggle_doors", "mock_vehicle_general", False),
+    ("mock_toggle_door_locks", "mock_vehicle_general", False),
+    ("mock_toggle_power_shields", "mock_vehicle_power", False),
+    ("mock_toggle_coupled", "mock_vehicle_flight", False),
+]
+
+DEPLOY = T.VehicleComponentDeploymentState
+QT = T.QuantumTravelState
+MM = T.VehicleMasterMode
+
+
+class Sim:
+    """Zustand des simulierten Spiels."""
+
+    def __init__(self) -> None:
+        self.t0 = time.monotonic()
+        self.sequence = 0
+        self.gear_deployed = False
+        self.lights = False
+        self.doors_open = False
+        self.doors_locked = True
+        self.shields_on = True
+        self.coupled = True
+        self.master_mode = MM.VEHICLE_MASTER_MODE_NAVIGATION
+        self.mode_switch_at = 0.0
+        self.uec = 125_000
+        self.contract_revision = 1
+        self.debug: T.GameDebugInfo | None = None
+        self.debug_at = -10.0
+        self.gmeter_peak = 1.0
+
+    def elapsed(self) -> float:
+        return time.monotonic() - self.t0
+
+    def apply_action(self, name: str) -> None:
+        if name in ("v_toggle_landing_system",):
+            self.gear_deployed = not self.gear_deployed
+        elif name == "v_deploy_landing_system":
+            self.gear_deployed = True
+        elif name == "v_ifcs_reset_gmeter_max":
+            self.gmeter_peak = 1.0
+        elif name == "v_master_mode_set_scm":
+            self._set_mode(MM.VEHICLE_MASTER_MODE_SCM)
+        elif name == "v_master_mode_set_stealth":
+            self._set_mode(MM.VEHICLE_MASTER_MODE_STEALTH)
+        elif name == "mock_master_mode_set_nav":
+            self._set_mode(MM.VEHICLE_MASTER_MODE_NAVIGATION)
+        elif name == "mock_toggle_lights":
+            self.lights = not self.lights
+        elif name == "mock_toggle_doors":
+            self.doors_open = not self.doors_open
+        elif name == "mock_toggle_door_locks":
+            self.doors_locked = not self.doors_locked
+        elif name == "mock_toggle_power_shields":
+            self.shields_on = not self.shields_on
+        elif name == "mock_toggle_coupled":
+            self.coupled = not self.coupled
+
+    def _set_mode(self, mode: int) -> None:
+        if mode != self.master_mode:
+            self.master_mode = mode
+            self.mode_switch_at = self.elapsed()
+
+    def frame(self, send_contract_details: bool, first: bool) -> api_pb2.TelemetryStreamResponse:
+        now = self.elapsed()
+        self.sequence += 1
+        f = api_pb2.TelemetryStreamResponse()
+        f.header.sequence = self.sequence
+        f.header.game_time_unix_ms = int(time.time() * 1000)
+
+        f.game.state = T.GAME_STATE_IN_GAME
+        f.game.game_mode = "SC_Default"
+        if now - self.debug_at >= 1.0:
+            self.debug_at = now
+            self.debug = self._debug(now)
+        f.game.debug.CopyFrom(self.debug)
+
+        if first:
+            f.events.events.add(type=T.GameEvent.GAME_EVENT_TYPE_ACTOR_ENTER_SEAT)
+
+        self._actor(f.actor, now, send_contract_details)
+        self._vehicle(f.vehicle.state, now)
+        self._weapons(f.weapons)
+        return f
+
+    def _debug(self, now: float) -> T.GameDebugInfo:
+        fps = max(5.0, 55 + 12 * math.sin(now / 15) + random.gauss(0, 3))
+        d = T.GameDebugInfo(
+            fps=fps,
+            frame_time_ms=1000 / fps,
+            main_thread_ms=1000 / fps * 0.8,
+            render_thread_ms=1000 / fps * 0.6,
+            gpu_ms=1000 / fps * 0.7,
+            universe_time_unix_ms=int(time.time() * 1000),
+            shard_id="mock-shard-01",
+            shard_name="MOCK-EUW-01",
+        )
+        d.vram.used_mb, d.vram.budget_mb = 9800, 12000
+        d.network.ping_ms = max(10.0, random.gauss(45, 6))
+        d.network.packet_loss_percent = max(0.0, random.gauss(0.2, 0.3))
+        d.network.bits_per_second_in = 450_000
+        d.network.bits_per_second_out = 60_000
+        d.server.fps = max(2.0, random.gauss(18, 4))
+        d.server.min_frame_time_ms = 30.0
+        d.server.max_frame_time_ms = 140.0
+        d.server.hitch_count = random.randint(0, 3)
+        return d
+
+    def _actor(self, a: T.ActorFrame, now: float, send_details: bool) -> None:
+        v = a.vitals
+        v.health.current, v.health.max = 100, 100
+        v.oxygen.current, v.oxygen.max = 98, 100
+        v.hunger.current, v.hunger.max = max(0.0, 80 - now / 30), 100
+        v.thirst.current, v.thirst.max = max(0.0, 70 - now / 20), 100
+        v.body_temperature.current, v.body_temperature.max = 37.0, 42.0
+        v.heart_rate = 72 + 10 * math.sin(now / 7)
+        v.gravity = 0.0
+        v.pressure = 1.0
+
+        s = a.state
+        s.locomotion = T.ACTOR_LOCOMOTION_STATE_SEATED
+        s.crew_role = T.ACTOR_CREW_ROLE_PILOT
+        s.seat_name = "Pilot Seat"
+        s.operator_mode = T.ACTOR_OPERATOR_MODE_FLIGHT
+        s.uec_balance = self.uec + 7_500 * int(now // 45)
+        s.player_name = "MockPilot"
+        s.crime_stat = 0
+        for loc_id, name in (("Stanton", "Stanton"), ("Stanton2_Crusader", "Crusader"), ("Stanton2b_Daymar", "Daymar")):
+            s.location.hierarchy.add(id=loc_id, display_name=name)
+        s.location.jurisdiction.id = "Crusader_Jurisdiction"
+        s.location.jurisdiction.display_name = "Crusader Industries"
+        s.location.armistice_zone = False
+
+        c = s.tracked_contract
+        c.revision = self.contract_revision
+        if send_details:
+            d = c.details
+            d.contract_id = "mock_delivery_001"
+            d.title = "Lieferung: Medizinische Vorräte"
+            d.giver_name = "Covalex Shipping"
+            d.current_objective.text = "Liefere 2/5 Kisten nach Shubin Mining SMO-18"
+            d.objectives_completed = 1
+            d.objectives_total = 3
+            d.ends_at_unix_ms = int((time.time() + 3600 - (now % 3600)) * 1000)
+
+        e = a.environment
+        e.external_temperature = -21.5
+        e.ambient_radiation_rate = 0.02
+        e.breathable_atmosphere = False
+
+    def _vehicle(self, v: T.VehicleState, now: float) -> None:
+        v.name = "Drake Cutlass Black"
+        v.class_name = "DRAK_Cutlass_Black"
+        v.manufacturer = "Drake Interplanetary"
+        v.type = T.VEHICLE_TYPE_SPACESHIP
+        v.lights_enabled = self.lights
+        v.doors.open_state = (
+            T.VehicleDoorState.DOOR_OPEN_STATE_OPENED if self.doors_open else T.VehicleDoorState.DOOR_OPEN_STATE_CLOSED
+        )
+        v.doors.lock_state = (
+            T.VehicleDoorState.DOOR_LOCK_STATE_LOCKED if self.doors_locked else T.VehicleDoorState.DOOR_LOCK_STATE_UNLOCKED
+        )
+        A = T.VehicleAnnunciator
+        for field in ("pwr", "wpn", "thr", "cool", "qdrv", "radr", "prox", "hit", "misl"):
+            setattr(v.annunciators, field, A.ANNUNCIATOR_STATE_NOMINAL)
+        v.annunciators.shld = A.ANNUNCIATOR_STATE_NOMINAL if self.shields_on else A.ANNUNCIATOR_STATE_OFF
+        if 40 < now % 90 < 44:
+            v.annunciators.misl = A.ANNUNCIATOR_STATE_MAJOR_FLASHING
+
+        p = v.power
+        p.powerplants = p.engines = p.weapons = p.coolers = p.life_support = True
+        p.gravity_generators = p.sensors = True
+        p.shield_generators = p.shield_emitters = self.shields_on
+        v.shields.level = 0.92 if self.shields_on else 0.0
+        v.shields.faces.extend([0.95, 0.9, 1.0, 0.85] if self.shields_on else [0, 0, 0, 0])
+        v.health = 0.87
+        v.master_mode.mode = self.master_mode
+        v.master_mode.spooled = now - self.mode_switch_at > 3.0
+
+        cycle = now % 70
+        q = v.quantum_travel
+        if cycle < 20:
+            q.state = QT.QUANTUM_TRAVEL_STATE_IDLE
+        elif cycle < 28:
+            q.state = QT.QUANTUM_TRAVEL_STATE_ALIGNING
+            q.spool_ratio = min(1.0, (cycle - 20) / 5)
+            q.calibration_ratio = min(1.0, (cycle - 20) / 8)
+        elif cycle < 60:
+            q.state = QT.QUANTUM_TRAVEL_STATE_TRAVELING
+            q.spool_ratio = q.calibration_ratio = 1.0
+            q.eta_seconds = 60 - cycle
+            q.remaining_distance_m = (60 - cycle) * 2.0e8
+        else:
+            q.state = QT.QUANTUM_TRAVEL_STATE_COOLDOWN
+        if q.state in (QT.QUANTUM_TRAVEL_STATE_ALIGNING, QT.QUANTUM_TRAVEL_STATE_TRAVELING):
+            q.destination.id = "Stanton1_Hurston"
+            q.destination.display_name = "Hurston"
+
+        fl = v.flight
+        fl.state.is_landed = False
+        fl.state.gear = DEPLOY.VEHICLE_COMPONENT_DEPLOYMENT_STATE_DEPLOYED if self.gear_deployed else DEPLOY.VEHICLE_COMPONENT_DEPLOYMENT_STATE_RETRACTED
+        st = fl.settings
+        for name in ("ifcs_esp", "ifcs_gravity_compensation", "ifcs_g_safe", "ifcs_stability", "ifcs_core",
+                     "ifcs_proximity_assist", "ifcs_cruise_mode", "ifcs_speed_limiter"):
+            getattr(st, name).enabled = True
+        for name in ("ifcs_gravity_compensation", "ifcs_g_safe", "ifcs_stability", "ifcs_core", "ifcs_speed_limiter"):
+            getattr(st, name).active = True
+        st.ifcs_coupled.enabled = True
+        st.ifcs_coupled.active = self.coupled
+        ins = fl.instruments
+        traveling = q.state == QT.QUANTUM_TRAVEL_STATE_TRAVELING
+        ins.speed = 2.0e8 if traveling else max(0.0, 180 + 60 * math.sin(now / 9))
+        ins.hydrogen_fuel = max(0.0, 0.95 - now / 3000)
+        ins.quantum_fuel = max(0.0, 0.8 - now / 6000)
+        g = 1.0 + abs(math.sin(now / 4)) * 2.5
+        self.gmeter_peak = max(self.gmeter_peak, g)
+        ins.g_meter.current, ins.g_meter.max = g, self.gmeter_peak
+        ins.boost.reserves = 0.7
+        ins.radar_altitude = 1200 + 300 * math.sin(now / 11)
+        ins.altitude = ins.radar_altitude + 150
+        ins.vertical_speed_indicator = 300 / 11 * math.cos(now / 11)
+        ins.atmospheric_density = 0.0
+        ins.heading = (now * 3) % 360
+
+    def _weapons(self, w: T.WeaponsFrame) -> None:
+        w.preset_index = 0
+        w.preset_name = "All Weapons"
+        for name in ("CF-337 Panther Repeater", "CF-337 Panther Repeater", "M5A Cannon"):
+            w.weapons.add(name=name, is_powered=True, ready_to_fire=True, contained_in_preset=True)
+        w.countermeasures.add(type=T.Countermeasures.COUNTERMEASURE_TYPE_DECOY, amount=24)
+        w.countermeasures.add(type=T.Countermeasures.COUNTERMEASURE_TYPE_NOISE, amount=12)
+
+
+class MockService(api_pb2_grpc.GameTelemetryServiceServicer):
+    def __init__(self, passphrase: str, interval_ms: int, actions_enabled: bool, replay: Path | None):
+        self.passphrase = passphrase
+        self.interval = interval_ms / 1000
+        self.actions_enabled = actions_enabled
+        self.sim = Sim()
+        self.last_trigger: dict[str, float] = {}
+        self.replay_frames = self._load_replay(replay) if replay else None
+
+    @staticmethod
+    def _load_replay(path: Path) -> list:
+        frames = [dict_to_frame(json.loads(line)) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+        if not frames:
+            raise SystemExit(f"Keine Frames in {path}")
+        print(f"[mock] Replay: {len(frames)} Frames aus {path}")
+        return frames
+
+    async def _check_auth(self, context) -> None:
+        auth = dict(context.invocation_metadata()).get("authorization")
+        if auth != f"Bearer {self.passphrase}":
+            await context.abort(grpc.StatusCode.UNAUTHENTICATED, "missing or wrong passphrase")
+
+    async def TelemetryStream(self, request, context):
+        await self._check_auth(context)
+        print("[mock] Client verbunden (TelemetryStream)")
+        if self.replay_frames:
+            i = 0
+            while True:
+                yield self.replay_frames[i % len(self.replay_frames)]
+                i += 1
+                await asyncio.sleep(self.interval)
+        sent_revision = None
+        first = True
+        while True:
+            send_details = sent_revision != self.sim.contract_revision
+            yield self.sim.frame(send_details, first)
+            sent_revision = self.sim.contract_revision
+            first = False
+            await asyncio.sleep(self.interval)
+
+    async def ListTriggerableActions(self, request, context):
+        await self._check_auth(context)
+        resp = api_pb2.ListTriggerableActionsResponse()
+        for name, category, holdable in MOCK_ACTIONS:
+            resp.actions.add(action_name=name, category=category, holdable=holdable)
+        return resp
+
+    async def TriggerGameAction(self, request, context):
+        await self._check_auth(context)
+        name = request.action_name
+        print(f"[mock] TriggerGameAction {name} hold_ms={request.hold_ms if request.HasField('hold_ms') else '-'}")
+        if not self.actions_enabled:
+            # Verhalten des echten Spiels hier undokumentiert; der Mock antwortet mit FAILED.
+            return api_pb2.TriggerGameActionResponse(status=S.TRIGGER_GAME_ACTION_STATUS_FAILED, message="actions disabled")
+        known = {n: h for n, _, h in MOCK_ACTIONS}
+        if name not in known:
+            return api_pb2.TriggerGameActionResponse(status=S.TRIGGER_GAME_ACTION_STATUS_UNKNOWN_ACTION)
+        if request.HasField("hold_ms") and request.hold_ms and not known[name]:
+            return api_pb2.TriggerGameActionResponse(status=S.TRIGGER_GAME_ACTION_STATUS_HOLD_NOT_ALLOWED)
+        now = time.monotonic()
+        if now - self.last_trigger.get(name, -1.0) < 0.2:
+            return api_pb2.TriggerGameActionResponse(status=S.TRIGGER_GAME_ACTION_STATUS_RATE_LIMITED)
+        self.last_trigger[name] = now
+        self.sim.apply_action(name)
+        return api_pb2.TriggerGameActionResponse(status=S.TRIGGER_GAME_ACTION_STATUS_OK)
+
+
+async def serve(addr: str, passphrase: str, interval_ms: int = 50, actions_enabled: bool = True,
+                replay: Path | None = None) -> None:
+    server = grpc.aio.server()
+    api_pb2_grpc.add_GameTelemetryServiceServicer_to_server(
+        MockService(passphrase, interval_ms, actions_enabled, replay), server
+    )
+    server.add_insecure_port(addr)
+    await server.start()
+    print(f"[mock] GameTelemetryService-Mock lauscht auf {addr} (Intervall {interval_ms} ms)")
+    await server.wait_for_termination()
