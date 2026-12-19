@@ -252,9 +252,10 @@ function updateFavStatus() {
 
 // ---------- Anzeige ----------
 const pct = (v) => (v === null || v === undefined ? "–" : Math.round(v * 100) + " %");
-function bar(label, ratio, text, invert) {
+// progress: reiner Fortschritt (z. B. Spool) – niedrige Werte sind normal, keine Warnfarbe
+function bar(label, ratio, text, invert, progress) {
   const r = Math.max(0, Math.min(1, ratio ?? 0));
-  const cls = ratio === null || ratio === undefined ? "" : (invert ? (r > .85 ? "crit" : r > .6 ? "low" : "") : (r < .15 ? "crit" : r < .3 ? "low" : ""));
+  const cls = progress || ratio === null || ratio === undefined ? "" : (invert ? (r > .85 ? "crit" : r > .6 ? "low" : "") : (r < .15 ? "crit" : r < .3 ? "low" : ""));
   return `<div class="meter"><div class="lbl"><span>${label}</span><span>${text ?? pct(ratio)}</span></div><div class="bar ${cls}"><i style="width:${r * 100}%"></i></div></div>`;
 }
 function fmtDur(s) { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(x).padStart(2, "0"); }
@@ -304,7 +305,7 @@ function renderFrame() {
         <span class="k">${t("q.dest")}</span><span class="v">${esc(q.destination?.display_name ?? "–")}</span>
         <span class="k">${t("q.eta")}</span><span class="v big">${q.eta_seconds !== undefined ? fmtDur(q.eta_seconds) : "–"}</span>
         <span class="k">${t("q.dist")}</span><span class="v">${fmtDist(num(q.remaining_distance_m))}</span>
-      </div>` + (qs === "ALIGNING" ? `<div class="meters">${bar(t("q.spool"), num(q.spool_ratio))}${bar(t("q.calib"), num(q.calibration_ratio))}</div>` : "");
+      </div>` + (qs === "ALIGNING" ? `<div class="meters">${bar(t("q.spool"), num(q.spool_ratio), null, false, true)}${bar(t("q.calib"), num(q.calibration_ratio), null, false, true)}</div>` : "");
     }
     const a = v.annunciators;
     $("ann").innerHTML = a ? ["pwr", "wpn", "thr", "shld", "cool", "qdrv", "radr", "prox", "hit", "misl"]
