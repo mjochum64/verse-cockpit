@@ -52,7 +52,8 @@ sudo firewall-cmd --reload
 
 **Favoriten und Tasten** stehen in `config/panel.toml`. Die echten Aktionsnamen liefert nur das laufende Spiel:
 `sc-explorer actions` ausgeben lassen bzw. im Panel unter „Alle Aktionen“ nachsehen und dann eintragen.
-Die `mock_…`-Einträge sind nur zum Testen gedacht und erscheinen gegen das echte Spiel ausgegraut.
+Die mitgelieferten Favoriten sind gegen die Aktionsliste von SC Alpha 5.0.0 geprüft. Selbstzerstörung,
+Schleudersitz, Notausstieg und „Energie aus“ fragen vor dem Auslösen nach.
 Tasten wirken nur, solange das Panel-Fenster auf dem Mac den Fokus hat.
 
 Sicherheit: Die Verbindung Browser → Panel ist unverschlüsseltes HTTP mit Token in der URL. Nur im eigenen Heimnetz

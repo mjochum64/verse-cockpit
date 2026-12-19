@@ -45,7 +45,7 @@
   button.act:hover:not(:disabled) { border-color: var(--accent); }
   button.act:active:not(:disabled) { transform: translateY(1px); }
   button.act:disabled { opacity: .35; cursor: not-allowed; }
-  button.act .t { font-weight: 600; display: block; }
+  button.act .t { font-weight: 600; display: block; padding-right: 22px; }
   button.act .s { display: block; font-size: 12px; color: var(--dim); margin-top: 4px; }
   button.act .s.on { color: var(--ok); } button.act .s.mid { color: var(--warn); }
   button.act kbd { position: absolute; top: 6px; right: 8px; font: 11px ui-monospace, monospace; color: var(--dim); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
@@ -155,8 +155,11 @@ const RESULT = { ok: ["ausgelöst", "ok"], rate_limited: ["zu schnell", "warn"],
   filtered: ["vom Spiel blockiert", "warn"], unknown_action: ["unbekannt / nicht erlaubt", "bad"], hold_not_allowed: ["Halten nicht erlaubt", "bad"],
   failed: ["fehlgeschlagen", "bad"], unspecified: ["unbekannt", "bad"], error: ["Fehler", "bad"] };
 
+// Folgenschwere Aktionen nur nach Rückfrage (gegen versehentliches Antippen)
+const CONFIRM = { v_self_destruct: "Selbstzerstörung", v_eject: "Schleudersitz", v_emergency_exit: "Notausstieg", v_power_set_off: "gesamte Energie AUS" };
 function trigger(action, holdMs) {
   if (!live.has(action)) { log(`${action}: nicht in der Aktionsliste des Spiels`, "bad"); return; }
+  if (CONFIRM[action] && !confirm(`Wirklich auslösen: ${CONFIRM[action]} (${action})?`)) { log(`${action}: abgebrochen`, "warn"); return; }
   send({ type: "trigger", action, hold_ms: holdMs || undefined });
 }
 function onResult(m) {

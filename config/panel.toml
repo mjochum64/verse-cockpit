@@ -11,9 +11,17 @@
 #           ifcs.<coupled|esp|gravity_compensation|g_safe|cruise_mode|speed_limiter|proximity_assist|stability|core|...>
 # hold_ms : optional, nur für „haltbare“ Aktionen (max. 10000)
 #
-# Die Namen unten stehen in der SDK-Doku. Alle weiteren Namen (Lichter, Türen, Energie …)
-# erst nach dem ersten Start mit dem echten Spiel aus der Liste übernehmen.
+# Namen geprüft gegen die Aktionsliste des Spiels (SC Alpha 5.0.0, 191 Aktionen, 2026-12-19).
 # Favoriten, die das Spiel nicht kennt, erscheinen ausgegraut.
+# Die Zuordnung Aktion → Status ist noch nicht im Flug geprüft.
+
+# --- Flug ---
+
+[[favorite]]
+action = "v_flightready"
+label = "Flight Ready"
+key = "f"
+status = "power.powerplants"
 
 [[favorite]]
 action = "v_toggle_landing_system"
@@ -22,16 +30,84 @@ key = "g"
 status = "gear"
 
 [[favorite]]
+action = "v_vtol_toggle"
+label = "VTOL"
+key = "v"
+status = "vtol"
+
+[[favorite]]
+action = "v_master_mode_set_nav"
+label = "NAV-Modus"
+key = "1"
+status = "master_mode:NAVIGATION"
+
+[[favorite]]
 action = "v_master_mode_set_scm"
 label = "SCM-Modus"
-key = "1"
+key = "2"
 status = "master_mode:SCM"
 
 [[favorite]]
-action = "v_master_mode_set_stealth"
-label = "Stealth-Modus"
-key = "2"
-status = "master_mode:STEALTH"
+action = "v_toggle_qdrive_engagement"
+label = "Quantum"
+key = "q"
+status = "quantum"
+
+[[favorite]]
+action = "v_ifcs_vector_decoupling_toggle"
+label = "Coupled / Decoupled"
+key = "c"
+status = "ifcs.coupled"
+
+# --- Schiff ---
+
+[[favorite]]
+action = "v_lights"
+label = "Lichter"
+key = "l"
+status = "lights"
+
+[[favorite]]
+action = "v_toggle_all_doors"
+label = "Türen"
+key = "t"
+status = "doors_open"
+
+[[favorite]]
+action = "v_toggle_all_doorlocks"
+label = "Türschlösser"
+key = "k"
+status = "doors_locked"
+
+[[favorite]]
+action = "v_power_toggle_shields"
+label = "Schilde"
+key = "s"
+status = "power.shield_generators"
+
+[[favorite]]
+action = "v_power_toggle_weapons"
+label = "Waffen-Energie"
+key = "w"
+status = "power.weapons"
+
+[[favorite]]
+action = "v_power_toggle_thrusters"
+label = "Triebwerke"
+key = "e"
+status = "power.engines"
+
+# --- Kommunikation / Sonstiges ---
+
+[[favorite]]
+action = "v_atc_request"
+label = "ATC-Anfrage"
+key = "a"
+
+[[favorite]]
+action = "v_toggle_docking_request"
+label = "Andocken"
+key = "d"
 
 [[favorite]]
 action = "v_invoke_ping"
@@ -39,30 +115,10 @@ label = "Scan-Ping"
 key = "p"
 
 [[favorite]]
+action = "v_light_amplification_toggle"
+label = "Nachtsicht"
+key = "n"
+
+[[favorite]]
 action = "v_ifcs_reset_gmeter_max"
 label = "G-Spitze zurücksetzen"
-
-# --- Nur im Mock vorhanden (zum Testen); nach dem ersten echten Start durch echte Namen ersetzen ---
-
-[[favorite]]
-action = "mock_toggle_lights"
-label = "Lichter (Mock)"
-key = "l"
-status = "lights"
-
-[[favorite]]
-action = "mock_toggle_doors"
-label = "Türen (Mock)"
-key = "t"
-status = "doors_open"
-
-[[favorite]]
-action = "mock_toggle_power_shields"
-label = "Schilde (Mock)"
-status = "power.shield_generators"
-
-[[favorite]]
-action = "mock_toggle_coupled"
-label = "Coupled (Mock)"
-key = "c"
-status = "ifcs.coupled"

@@ -4,8 +4,7 @@ Simuliert: Schiffsflug, Quantum-Zyklus (~70 s), Pilot-Vitalwerte, Ort, Kontrakt,
 Debug-Statistiken (1×/s) und einige auslösbare Aktionen. Alternativ spielt
 --replay einen Mitschnitt von `sc-explorer record` in Schleife ab.
 
-Aktionsnamen mit Präfix `mock_` sind erfunden. Die übrigen stammen aus der SDK-Doku,
-die Kategorien aber sind ausgedacht: Die echte Liste kommt nur vom Spiel.
+Die Aktionen sind eine Teilmenge der echten Liste des Spiels (Namen und Kategorien).
 """
 
 import asyncio
@@ -22,20 +21,28 @@ from .proto import api_pb2, api_pb2_grpc, dict_to_frame, types_pb2
 T = types_pb2
 S = api_pb2.TriggerGameActionStatus
 
-# (action_name, category, holdable)
+# (action_name, category, holdable) – Teilmenge der echten Liste (SC Alpha 5.0.0, 2026-12-19)
 MOCK_ACTIONS = [
-    ("v_toggle_landing_system", "mock_vehicle_flight", False),
-    ("v_deploy_landing_system", "mock_vehicle_flight", False),
-    ("v_ifcs_reset_gmeter_max", "mock_vehicle_flight", False),
-    ("v_master_mode_set_scm", "mock_vehicle_master_mode", False),
-    ("v_master_mode_set_stealth", "mock_vehicle_master_mode", False),
-    ("v_invoke_ping", "mock_vehicle_scanning", True),
-    ("mock_master_mode_set_nav", "mock_vehicle_master_mode", False),
-    ("mock_toggle_lights", "mock_vehicle_general", False),
-    ("mock_toggle_doors", "mock_vehicle_general", False),
-    ("mock_toggle_door_locks", "mock_vehicle_general", False),
-    ("mock_toggle_power_shields", "mock_vehicle_power", False),
-    ("mock_toggle_coupled", "mock_vehicle_flight", False),
+    ("v_lights", "lights_controller", False),
+    ("v_toggle_all_doors", "seat_general", False),
+    ("v_toggle_all_doorlocks", "seat_general", False),
+    ("v_light_amplification_toggle", "seat_general", False),
+    ("v_self_destruct", "spaceship_general", False),
+    ("v_flightready", "spaceship_general", False),
+    ("v_toggle_landing_system", "spaceship_movement", False),
+    ("v_deploy_landing_system", "spaceship_movement", False),
+    ("v_vtol_toggle", "spaceship_movement", False),
+    ("v_ifcs_reset_gmeter_max", "spaceship_movement", False),
+    ("v_ifcs_vector_decoupling_toggle", "spaceship_movement", False),
+    ("v_master_mode_set_nav", "spaceship_movement", False),
+    ("v_master_mode_set_scm", "spaceship_movement", False),
+    ("v_atc_request", "spaceship_movement", False),
+    ("v_power_toggle_shields", "spaceship_power", False),
+    ("v_power_toggle_weapons", "spaceship_power", False),
+    ("v_power_toggle_thrusters", "spaceship_power", False),
+    ("v_toggle_qdrive_engagement", "spaceship_quantum", False),
+    ("v_toggle_docking_request", "spaceship_docking", False),
+    ("v_invoke_ping", "spaceship_radar", True),
 ]
 
 DEPLOY = T.VehicleComponentDeploymentState
@@ -55,6 +62,9 @@ class Sim:
         self.doors_locked = True
         self.shields_on = True
         self.coupled = True
+        self.weapons_on = True
+        self.engines_on = True
+        self.vtol = False
         self.master_mode = MM.VEHICLE_MASTER_MODE_NAVIGATION
         self.mode_switch_at = 0.0
         self.uec = 125_000
@@ -67,28 +77,22 @@ class Sim:
         return time.monotonic() - self.t0
 
     def apply_action(self, name: str) -> None:
-        if name in ("v_toggle_landing_system",):
-            self.gear_deployed = not self.gear_deployed
+        toggles = {
+            "v_toggle_landing_system": "gear_deployed", "v_lights": "lights", "v_toggle_all_doors": "doors_open",
+            "v_toggle_all_doorlocks": "doors_locked", "v_power_toggle_shields": "shields_on",
+            "v_power_toggle_weapons": "weapons_on", "v_power_toggle_thrusters": "engines_on",
+            "v_ifcs_vector_decoupling_toggle": "coupled", "v_vtol_toggle": "vtol",
+        }
+        if name in toggles:
+            setattr(self, toggles[name], not getattr(self, toggles[name]))
         elif name == "v_deploy_landing_system":
             self.gear_deployed = True
         elif name == "v_ifcs_reset_gmeter_max":
             self.gmeter_peak = 1.0
         elif name == "v_master_mode_set_scm":
             self._set_mode(MM.VEHICLE_MASTER_MODE_SCM)
-        elif name == "v_master_mode_set_stealth":
-            self._set_mode(MM.VEHICLE_MASTER_MODE_STEALTH)
-        elif name == "mock_master_mode_set_nav":
+        elif name == "v_master_mode_set_nav":
             self._set_mode(MM.VEHICLE_MASTER_MODE_NAVIGATION)
-        elif name == "mock_toggle_lights":
-            self.lights = not self.lights
-        elif name == "mock_toggle_doors":
-            self.doors_open = not self.doors_open
-        elif name == "mock_toggle_door_locks":
-            self.doors_locked = not self.doors_locked
-        elif name == "mock_toggle_power_shields":
-            self.shields_on = not self.shields_on
-        elif name == "mock_toggle_coupled":
-            self.coupled = not self.coupled
 
     def _set_mode(self, mode: int) -> None:
         if mode != self.master_mode:
@@ -202,7 +206,8 @@ class Sim:
             v.annunciators.misl = A.ANNUNCIATOR_STATE_MAJOR_FLASHING
 
         p = v.power
-        p.powerplants = p.engines = p.weapons = p.coolers = p.life_support = True
+        p.powerplants = p.coolers = p.life_support = True
+        p.engines, p.weapons = self.engines_on, self.weapons_on
         p.gravity_generators = p.sensors = True
         p.shield_generators = p.shield_emitters = self.shields_on
         v.shields.level = 0.92 if self.shields_on else 0.0
@@ -232,6 +237,7 @@ class Sim:
 
         fl = v.flight
         fl.state.is_landed = False
+        fl.state.vtol = DEPLOY.VEHICLE_COMPONENT_DEPLOYMENT_STATE_DEPLOYED if self.vtol else DEPLOY.VEHICLE_COMPONENT_DEPLOYMENT_STATE_RETRACTED
         fl.state.gear = DEPLOY.VEHICLE_COMPONENT_DEPLOYMENT_STATE_DEPLOYED if self.gear_deployed else DEPLOY.VEHICLE_COMPONENT_DEPLOYMENT_STATE_RETRACTED
         st = fl.settings
         for name in ("ifcs_esp", "ifcs_gravity_compensation", "ifcs_g_safe", "ifcs_stability", "ifcs_core",

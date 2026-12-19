@@ -180,4 +180,12 @@ Lizenz: *Star Citizen Developer Terms and Licence*, source-available.
 2. **Testen ohne Spiel:** Der offizielle Mock ist in Rust geschrieben und liefert nur minimale Daten. Für die Python-Prototypen wäre ein kleiner Python-Mock-Server mit realistischen Frames sinnvoll.
 3. Unstimmigkeit 20 Hz vs. ~30 Hz zwischen Website und Proto, siehe oben.
 4. Die vollständige Liste auslösbarer Aktionen ist nur zur Laufzeit abrufbar.
+
+## Ergebnisse aus dem ersten Test mit dem echten Spiel (2026-12-19)
+
+- **Proton:** Der Service ist unter Proton auf dem Linux-Host unter `127.0.0.1:2942` erreichbar. Die Passphrase-Authentifizierung funktioniert.
+- Im Hauptmenü: `GAME_STATE_FRONT_END`, `game_mode = "SC_Frontend"`, Debug-Info vorhanden, kein `actor`/`vehicle`.
+- `ListTriggerableActions` liefert **191 Aktionen** in 17 Kategorien, u. a. `spaceship_movement` (51), `player_emotes` (34), `seat_general` (26), `spaceship_weapons` (21), `spaceship_salvage` (16), `spaceship_power` (12).
+- **`v_master_mode_set_stealth` fehlt**, obwohl die Doku es erwähnt. Vorhanden sind `v_master_mode_set_nav`, `v_master_mode_set_scm` und `v_master_mode_cycle`.
+- Die Liste enthält auch folgenschwere Aktionen (`v_self_destruct`, `v_eject`, `v_emergency_exit`, `v_power_set_off`). Das Panel fragt dafür nach.
 5. Freischaltung: **nicht nötig.** Es gibt keine gesperrten Unterseiten und kein Developer-Programm. Man braucht nur einen eigenen Spielaccount, Telemetrie in den Optionen und die Passphrase.
