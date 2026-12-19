@@ -12,6 +12,7 @@ from .client import AuthError, TelemetryClient, describe_rpc_error, status_name
 
 DEFAULT_DB = config.PROJECT_ROOT / "data" / "perf.sqlite"
 DEFAULT_FAVORITES = config.PROJECT_ROOT / "config" / "panel.toml"
+DEFAULT_SESSION_DB = config.PROJECT_ROOT / "data" / "sessions.sqlite"
 
 
 def _client(args) -> TelemetryClient:
@@ -116,9 +117,34 @@ async def cmd_panel(args) -> int:
     host = args.host or config.get("SC_PANEL_HOST") or "0.0.0.0"
     port = args.port or int(config.get("SC_PANEL_PORT") or 8080)
     try:
-        await run(client, host, port, config.panel_token(), Path(args.favorites))
+        await run(client, host, port, config.panel_token(), Path(args.favorites),
+                  Path(args.session_db) if args.log else None)
     finally:
         await client.close()
+    return 0
+
+
+async def cmd_session_record(args) -> int:
+    from .sessionlog import record
+    client = _client(args)
+    try:
+        await record(client, Path(args.db))
+    finally:
+        await client.close()
+    return 0
+
+
+def cmd_session_show(args) -> int:
+    from . import sessionreport as r
+    db = Path(args.db)
+    if args.session_cmd == "list":
+        print(r.list_sessions(db))
+    elif args.session_cmd == "report":
+        print(r.report(db, args.id))
+    elif args.session_cmd == "contracts":
+        print(r.contracts_summary(db))
+    elif args.session_cmd == "timeline":
+        print(r.timeline(db, args.id))
     return 0
 
 
@@ -172,7 +198,21 @@ def build_parser() -> argparse.ArgumentParser:
     pa.add_argument("--host")
     pa.add_argument("--port", type=int)
     pa.add_argument("--favorites", default=str(DEFAULT_FAVORITES))
+    pa.add_argument("--log", action="store_true", help="Session-Logger mitlaufen lassen")
+    pa.add_argument("--session-db", default=str(DEFAULT_SESSION_DB))
     pa.set_defaults(func=cmd_panel)
+
+    se = sub.add_parser("session", help="Session-Logger (Kontostand, Kontrakte, Orte)").add_subparsers(dest="session_cmd", required=True)
+    sr = se.add_parser("record", help="ohne Panel aufzeichnen (Strg+C beendet)")
+    sr.add_argument("--db", default=str(DEFAULT_SESSION_DB))
+    sr.set_defaults(func=cmd_session_record)
+    for name, text, with_id in (("list", "Sitzungen auflisten", False), ("report", "Auswertung einer Sitzung (Default: letzte)", True),
+                                ("contracts", "Kontrakte über alle Sitzungen", False), ("timeline", "Zeitleiste einer Sitzung", True)):
+        sp = se.add_parser(name, help=text)
+        if with_id:
+            sp.add_argument("id", nargs="?", type=int)
+        sp.add_argument("--db", default=str(DEFAULT_SESSION_DB))
+        sp.set_defaults(func=cmd_session_show)
 
     m = sub.add_parser("mock", help="Mock-Server statt Spiel starten (zum Testen)")
     m.add_argument("--passphrase", help="Default: SC_TELEMETRY_PASSPHRASE")

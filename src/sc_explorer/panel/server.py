@@ -95,8 +95,9 @@ def load_favorites(path: Path) -> list[dict]:
 
 
 class Panel:
-    def __init__(self, client: TelemetryClient, token: str, favorites: list[dict]):
+    def __init__(self, client: TelemetryClient, token: str, favorites: list[dict], logger=None):
         self.client = client
+        self.logger = logger  # optional: SessionLogger, bekommt jeden Frame
         self.token = token
         self.favorites = favorites
         self.sockets: set[web.WebSocketResponse] = set()
@@ -225,6 +226,12 @@ class Panel:
         try:
             async for frame in self.client.frames(on_status=self._set_conn):
                 self.frame = frame
+                if self.logger:
+                    try:
+                        self.logger.feed(frame)
+                    except Exception as err:  # Logger-Fehler dürfen das Panel nicht stoppen
+                        print(f"[session] FEHLER, Logging deaktiviert: {err!r}")
+                        self.logger = None
                 # Details kommen nur in einem Frame pro Revision – sofort sichern, nicht erst beim 5-Hz-Push
                 if frame.HasField("actor") and frame.actor.state.HasField("tracked_contract"):
                     tc = frame.actor.state.tracked_contract
@@ -275,8 +282,14 @@ def _lan_ips() -> list[str]:
     return sorted(ips) or ["127.0.0.1"]
 
 
-async def run(client: TelemetryClient, host: str, port: int, token: str, favorites_path: Path) -> None:
-    panel = Panel(client, token, load_favorites(favorites_path))
+async def run(client: TelemetryClient, host: str, port: int, token: str, favorites_path: Path,
+              session_db: Path | None = None) -> None:
+    logger = None
+    if session_db:
+        from ..sessionlog import SessionLogger
+        logger = SessionLogger(session_db)
+        print(f"[panel] Session-Logging aktiv → {session_db}")
+    panel = Panel(client, token, load_favorites(favorites_path), logger)
     app = web.Application()
     app.router.add_get("/", panel.index)
     app.router.add_get("/ws", panel.ws)
@@ -300,4 +313,6 @@ async def run(client: TelemetryClient, host: str, port: int, token: str, favorit
     finally:
         for t in tasks:
             t.cancel()
+        if panel.logger:
+            panel.logger.close()
         await runner.cleanup()

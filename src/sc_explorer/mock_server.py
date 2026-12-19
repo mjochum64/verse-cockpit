@@ -68,7 +68,8 @@ class Sim:
         self.master_mode = MM.VEHICLE_MASTER_MODE_NAVIGATION
         self.mode_switch_at = 0.0
         self.uec = 125_000
-        self.contract_revision = 1
+        self.contract_revision: int | None = None
+        self.emitted: set[str] = set()
         self.debug: T.GameDebugInfo | None = None
         self.debug_at = -10.0
         self.gmeter_peak = 1.0
@@ -99,7 +100,8 @@ class Sim:
             self.master_mode = mode
             self.mode_switch_at = self.elapsed()
 
-    def frame(self, send_contract_details: bool, first: bool) -> api_pb2.TelemetryStreamResponse:
+    def frame(self, sent_revision: int | None, first: bool) -> api_pb2.TelemetryStreamResponse:
+        """sent_revision: zuletzt an diesen Client gesendete Kontrakt-Revision (Details nur 1× pro Revision)."""
         now = self.elapsed()
         self.sequence += 1
         f = api_pb2.TelemetryStreamResponse()
@@ -115,8 +117,13 @@ class Sim:
 
         if first:
             f.events.events.add(type=T.GameEvent.GAME_EVENT_TYPE_ACTOR_ENTER_SEAT)
+        for at, name, ev in ((80, "dead", T.GameEvent.GAME_EVENT_TYPE_ACTOR_DEAD),
+                             (85, "respawn", T.GameEvent.GAME_EVENT_TYPE_ACTOR_RESPAWN)):
+            if now >= at and name not in self.emitted:
+                self.emitted.add(name)
+                f.events.events.add(type=ev)
 
-        self._actor(f.actor, now, send_contract_details)
+        self._actor(f.actor, now, sent_revision)
         self._vehicle(f.vehicle.state, now)
         self._weapons(f.weapons)
         return f
@@ -144,7 +151,7 @@ class Sim:
         d.server.hitch_count = random.randint(0, 3)
         return d
 
-    def _actor(self, a: T.ActorFrame, now: float, send_details: bool) -> None:
+    def _actor(self, a: T.ActorFrame, now: float, sent_revision: int | None) -> None:
         v = a.vitals
         v.health.current, v.health.max = 100, 100
         v.oxygen.current, v.oxygen.max = 98, 100
@@ -160,26 +167,38 @@ class Sim:
         s.crew_role = T.ACTOR_CREW_ROLE_PILOT
         s.seat_name = "Pilot Seat"
         s.operator_mode = T.ACTOR_OPERATOR_MODE_FLIGHT
-        s.uec_balance = self.uec + 7_500 * int(now // 45)
+        # Ablauf je 60 s: 0–40 s Kontrakt verfolgt (Fortschritt 0→3), 41 s Auszahlung +25.000, 50 s Ausgabe −1.200
+        k, phase = int(now // 60), now % 60
+        s.uec_balance = self.uec + 25_000 * (k + (phase >= 41)) - 1_200 * (k + (phase >= 50))
         s.player_name = "MockPilot"
-        s.crime_stat = 0
-        for loc_id, name in (("Stanton", "Stanton"), ("Stanton2_Crusader", "Crusader"), ("Stanton2b_Daymar", "Daymar")):
-            s.location.hierarchy.add(id=loc_id, display_name=name)
-        s.location.jurisdiction.id = "Crusader_Jurisdiction"
-        s.location.jurisdiction.display_name = "Crusader Industries"
-        s.location.armistice_zone = False
+        s.crime_stat = 1 if 20 < now % 150 < 90 else 0
+        idx = int((now + 10) // 70) % 2  # Ortswechsel bei Quantum-Ankunft (60 s, 130 s, …)
+        place = (("Stanton", "Crusader", "Daymar"), ("Stanton", "Hurston", "Lorville"))[idx]
+        for name in place:
+            s.location.hierarchy.add(id=f"mock_{name}", display_name=name)
+        s.location.jurisdiction.id = f"mock_{place[1]}_jurisdiction"
+        s.location.jurisdiction.display_name = ("Crusader Industries", "Hurston Dynamics")[idx]
+        s.location.armistice_zone = place[2] == "Lorville"
 
-        c = s.tracked_contract
-        c.revision = self.contract_revision
-        if send_details:
-            d = c.details
-            d.contract_id = "mock_delivery_001"
-            d.title = "Lieferung: Medizinische Vorräte"
-            d.giver_name = "Covalex Shipping"
-            d.current_objective.text = "Liefere 2/5 Kisten nach Shubin Mining SMO-18"
-            d.objectives_completed = 1
-            d.objectives_total = 3
-            d.ends_at_unix_ms = int((time.time() + 3600 - (now % 3600)) * 1000)
+        if phase < 40:
+            done = min(3, int(phase // 12))
+            self.contract_revision = k * 10 + done + 1
+            c = s.tracked_contract
+            c.revision = self.contract_revision
+            if sent_revision != self.contract_revision:
+                kind = k % 2
+                d = c.details
+                d.contract_id = ("mock_delivery", "mock_bounty")[kind]
+                d.title = ("Lieferung: Medizinische Vorräte", "Kopfgeld: Gesuchter Pilot")[kind]
+                d.giver_name = ("Covalex Shipping", "Bounty Hunters Guild")[kind]
+                if done < 3:
+                    d.current_objective.text = (f"Liefere {done + 1}/3 Kisten nach Shubin Mining SMO-18",
+                                                f"Verfolge Ziel {done + 1}/3")[kind]
+                d.objectives_completed = done
+                d.objectives_total = 3
+                d.ends_at_unix_ms = int((time.time() + 40 - phase + 600) * 1000)
+        else:
+            self.contract_revision = None
 
         e = a.environment
         e.external_temperature = -21.5
@@ -232,8 +251,9 @@ class Sim:
         else:
             q.state = QT.QUANTUM_TRAVEL_STATE_COOLDOWN
         if q.state in (QT.QUANTUM_TRAVEL_STATE_ALIGNING, QT.QUANTUM_TRAVEL_STATE_TRAVELING):
-            q.destination.id = "Stanton1_Hurston"
-            q.destination.display_name = "Hurston"
+            target = ("Hurston", "Daymar")[int((now + 10) // 70) % 2]
+            q.destination.id = f"mock_{target}"
+            q.destination.display_name = target
 
         fl = v.flight
         fl.state.is_landed = False
@@ -305,8 +325,7 @@ class MockService(api_pb2_grpc.GameTelemetryServiceServicer):
         sent_revision = None
         first = True
         while True:
-            send_details = sent_revision != self.sim.contract_revision
-            yield self.sim.frame(send_details, first)
+            yield self.sim.frame(sent_revision, first)
             sent_revision = self.sim.contract_revision
             first = False
             await asyncio.sleep(self.interval)

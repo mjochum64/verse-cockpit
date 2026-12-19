@@ -4,6 +4,7 @@ Inoffizielle Werkzeuge für die lokale **Star Citizen Telemetry API** (SDK 5.0.4
 Nicht von Cloud Imperium Games / RSI. Nur für den eigenen, nicht-kommerziellen Gebrauch (Star Citizen Developer Terms).
 
 - **Cockpit-Panel:** Webseite für MacBook oder Handy im Heimnetz mit Live-Status (Schiff, Quantum, Warnpanel, Pilot, Kontrakt) und Buttons/Tasten für Spielaktionen
+- **Session-Logger:** protokolliert Kontostand, verfolgte Kontrakte (mit geschätztem Ertrag), Orte, Quantum-Sprünge, Tode und CrimeStat
 - **Performance-Logger:** zeichnet FPS, Frametimes, Ping und Server-FPS auf und vergleicht Läufe per Label (z. B. Proton-Versionen)
 - Hilfswerkzeuge: `check`, `actions`, `trigger`, `record` sowie ein **Mock-Server** zum Testen ohne Spiel
 
@@ -65,6 +66,28 @@ Tasten wirken nur, solange das Panel-Fenster auf dem Mac den Fokus hat.
 
 Sicherheit: Die Verbindung Browser → Panel ist unverschlüsseltes HTTP; der Cookie wäre im Netz mitlesbar. Nur im eigenen
 Heimnetz verwenden. Die Spiel-Passphrase verlässt den PC nie.
+
+## Session-Logger
+
+Läuft im Panel mit (oder ohne Panel mit `sc-explorer session record`):
+
+```bash
+.venv/bin/sc-explorer panel --log
+.venv/bin/sc-explorer session list              # alle Sitzungen: Dauer, Bilanz, aUEC/h, Kontrakte, Tode
+.venv/bin/sc-explorer session report [ID]       # Auswertung (Default: letzte Sitzung)
+.venv/bin/sc-explorer session contracts         # Kontrakte über alle Sitzungen nach Titel/Auftraggeber
+.venv/bin/sc-explorer session timeline [ID]     # Zeitleiste
+```
+
+Die Daten liegen in `data/sessions.sqlite`. Gespeichert wird nur bei Änderungen, der Spielername nie. Eine Sitzung
+entspricht einem Lauf von Panel bzw. Logger.
+
+Grenzen, weil die API nur den *verfolgten* Kontrakt zeigt und weder Abschluss noch Belohnung meldet:
+- Nicht verfolgte Kontrakte erscheinen nicht.
+- **Ergebnis** „vermutlich abgeschlossen“ heißt: Alle Ziele waren erledigt, oder der Kontostand stieg kurz nach dem
+  Ende. Sonst lautet es „beendet, unklar“ (abgebrochen, abgelaufen oder nur nicht mehr verfolgt).
+- **Ertrag** = Kontostand-Anstiege von 10 s vor bis 60 s nach dem Kontraktende. Ein Verkauf in diesem Fenster wird
+  mitgezählt. Wechselst du direkt auf einen anderen Kontrakt, zählt eine Einnahme kurz danach zum vorherigen.
 
 ## Performance-Logger
 
