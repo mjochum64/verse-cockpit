@@ -3,6 +3,8 @@ name = "sc-api-explorer"
 version = "0.1.0"
 description = "Unofficial tools for the local Star Citizen telemetry API (cockpit panel, session and performance logger). Not affiliated with RSI or Cloud Imperium Games."
 readme = "README.md"
+license = "MIT AND LicenseRef-StarCitizen-Developer-Terms"  # proto/ und daraus erzeugte Stubs: SDK-Lizenz
+license-files = ["LICENSE", "proto/LICENSE"]
 requires-python = ">=3.12"
 dependencies = [
     "grpcio>=1.70",
@@ -17,7 +19,7 @@ dev = ["grpcio-tools>=1.70"]
 sc-explorer = "sc_explorer.cli:main"
 
 [build-system]
-requires = ["setuptools>=69"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
