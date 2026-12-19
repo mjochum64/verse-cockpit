@@ -11,7 +11,8 @@
 #           power.<powerplants|engines|weapons|coolers|life_support|gravity_generators|sensors|shield_generators|shield_emitters>,
 #           ifcs.<coupled|esp|gravity_compensation|g_safe|cruise_mode|speed_limiter|proximity_assist|stability|core|...>
 # hold_ms : optional, nur für „haltbare“ Aktionen (max. 10000)
-# tab     : optional, zeigt den Button zusätzlich in einem Tab des Panels (derzeit: flight)
+# tab     : optional, zeigt den Button zusätzlich in einem oder mehreren Tabs des Panels:
+#           flight, quantum, systems, pilot. Ein Tab: tab = "flight", mehrere: tab = ["flight", "quantum"]
 #
 # Namen geprüft gegen die Aktionsliste des Spiels (SC Alpha 5.0.0, 191 Aktionen, 2026-12-19).
 # Favoriten, die das Spiel nicht kennt, erscheinen ausgegraut.
@@ -42,7 +43,7 @@ status = "vtol"
 
 [[favorite]]
 action = "v_master_mode_set_nav"
-tab = "flight"
+tab = ["flight", "quantum"]
 label = { de = "NAV-Modus", en = "NAV mode" }
 key = "1"
 status = "master_mode:NAVIGATION"
@@ -56,6 +57,7 @@ status = "master_mode:SCM"
 
 [[favorite]]
 action = "v_toggle_qdrive_engagement"
+tab = "quantum"
 label = "Quantum"
 key = "q"
 status = "quantum"
@@ -71,36 +73,42 @@ status = "ifcs.coupled"
 
 [[favorite]]
 action = "v_lights"
+tab = "systems"
 label = { de = "Lichter", en = "Lights" }
 key = "l"
 status = "lights"
 
 [[favorite]]
 action = "v_toggle_all_doors"
+tab = "systems"
 label = { de = "Türen", en = "Doors" }
 key = "t"
 status = "doors_open"
 
 [[favorite]]
 action = "v_toggle_all_doorlocks"
+tab = "systems"
 label = { de = "Türschlösser", en = "Door locks" }
 key = "k"
 status = "doors_locked"
 
 [[favorite]]
 action = "v_power_toggle_shields"
+tab = "systems"
 label = { de = "Schilde", en = "Shields" }
 key = "s"
 status = "power.shield_generators"
 
 [[favorite]]
 action = "v_power_toggle_weapons"
+tab = "systems"
 label = { de = "Waffen-Energie", en = "Weapon power" }
 key = "w"
 status = "power.weapons"
 
 [[favorite]]
 action = "v_power_toggle_thrusters"
+tab = "systems"
 label = { de = "Triebwerke", en = "Thrusters" }
 key = "e"
 status = "power.engines"
@@ -109,21 +117,25 @@ status = "power.engines"
 
 [[favorite]]
 action = "v_atc_request"
+tab = "pilot"
 label = { de = "ATC-Anfrage", en = "ATC request" }
 key = "a"
 
 [[favorite]]
 action = "v_toggle_docking_request"
+tab = "pilot"
 label = { de = "Andocken", en = "Docking" }
 key = "d"
 
 [[favorite]]
 action = "v_invoke_ping"
+tab = "systems"
 label = { de = "Scan-Ping", en = "Scan ping" }
 key = "p"
 
 [[favorite]]
 action = "v_light_amplification_toggle"
+tab = "systems"
 label = { de = "Nachtsicht", en = "Night vision" }
 key = "n"
 

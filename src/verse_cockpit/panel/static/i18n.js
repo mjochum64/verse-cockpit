@@ -112,8 +112,9 @@ const I18N = {
     // Tabs
     "tab.overview": "Übersicht", "tab.flight": "Flug", "tab.quantum": "Quantum", "tab.systems": "Systeme",
     "tab.pilot": "Pilot", "tab.stats": "Statistik", "tab.fullscreen": "Vollbild",
-    "tab.placeholder": "Dieser Tab ist in der Vorschau noch leer. Die Daten stehen bis dahin in der Übersicht.",
-    "fl.controls": "Flugsteuerung", "fl.nofavs": "Keine Favoriten mit tab = \"flight\" in config/panel.toml.",
+    "tab.controls": "Steuerung", "tab.nofavs": "Keine Favoriten mit tab = \"{tab}\" in config/panel.toml.",
+    "fl.controls": "Flugsteuerung",
+    "sy.power": "Energie", "sy.power_plant": "Kraftwerk", "sy.weapons": "Waffen", "sy.engines": "Triebwerke", "sy.faces": "Vorn/Hinten/Links/Rechts",
     "fl.altitude": "Höhe", "fl.radar": "Radarhöhe", "fl.g": "G (Spitze)", "fl.decoupled": "Coupled",
   },
   en: {
@@ -215,8 +216,9 @@ const I18N = {
 
     "tab.overview": "Overview", "tab.flight": "Flight", "tab.quantum": "Quantum", "tab.systems": "Systems",
     "tab.pilot": "Pilot", "tab.stats": "Statistics", "tab.fullscreen": "Fullscreen",
-    "tab.placeholder": "This tab is still empty in the preview. Until then, its data is on the overview.",
-    "fl.controls": "Flight controls", "fl.nofavs": "No favorites with tab = \"flight\" in config/panel.toml.",
+    "tab.controls": "Controls", "tab.nofavs": "No favorites with tab = \"{tab}\" in config/panel.toml.",
+    "fl.controls": "Flight controls",
+    "sy.power": "Power", "sy.power_plant": "Power plant", "sy.weapons": "Weapons", "sy.engines": "Engines", "sy.faces": "Front/Back/Left/Right",
     "fl.altitude": "Altitude", "fl.radar": "Radar altitude", "fl.g": "G (peak)", "fl.decoupled": "Coupled",
   },
 };

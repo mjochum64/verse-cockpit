@@ -82,6 +82,9 @@ def load_favorites(path: Path) -> list[dict]:
     if not path.is_file():
         return []
     data = tomllib.loads(path.read_text(encoding="utf-8"))
+    def _as_list(v) -> list[str]:  # tab = "flight" oder tab = ["flight", "quantum"]
+        return [str(x) for x in v] if isinstance(v, list) else ([str(v)] if v else [])
+
     favs = []
     for fav in data.get("favorite", []):
         if "action" not in fav:
@@ -92,7 +95,7 @@ def load_favorites(path: Path) -> list[dict]:
             "key": str(fav.get("key", "")).lower(),
             "status": fav.get("status", ""),
             "hold_ms": int(fav.get("hold_ms", 0)),
-            "tab": str(fav.get("tab", "")),  # optional: zusätzlich in diesem Tab anzeigen (z. B. "flight")
+            "tabs": _as_list(fav.get("tab", "")),  # optional: zusätzlich in diesen Tabs anzeigen
         })
     return favs
 
