@@ -38,9 +38,16 @@ Danach in den Pilotensitz und prüfen:
 .venv/bin/sc-explorer panel
 ```
 
-Der Befehl gibt die URL mit Zugangstoken aus, z. B. `http://192.168.123.21:8080/?token=…`. Diese URL auf dem
-MacBook bzw. Handy öffnen; als Lesezeichen bzw. „Zum Home-Bildschirm“ läuft sie im Vollbild. Das Token wird beim
-ersten Start erzeugt und unter `~/.local/state/sc-explorer/panel-token` gespeichert; alternativ `SC_PANEL_TOKEN` in `.env` setzen.
+Der Befehl gibt die Adresse aus, z. B. `http://192.168.123.21:8080/`.
+
+**Gerät koppeln (einmal pro Gerät bzw. Browser):** Die Adresse öffnen und auf **PIN anfordern** klicken. Die 6-stellige PIN
+erscheint im Terminal des Panels; auf dem Gerät eingeben. Die PIN gilt 5 Minuten, nur für das anfordernde Gerät und verfällt
+nach 5 Fehlversuchen. Danach merkt sich der Browser die Freigabe ein Jahr lang per Cookie.
+Alternativ koppelt die einmalig ausgegebene URL `…/?token=…` direkt.
+
+Hinweis: Eine mit Safari „Zum Dock hinzufügen“ erstellte Web-App hat eigene Cookies und muss einmal separat gekoppelt werden.
+
+**Alle Geräte abmelden:** `rm ~/.local/state/sc-explorer/panel-token` und das Panel neu starten (neues Token → alle Cookies ungültig).
 
 **Firewall (einmalig, braucht sudo):** Port 8080 nur für das Heimnetz freigeben (Zone `public`, Interface `enp74s0`):
 
@@ -56,8 +63,8 @@ Die mitgelieferten Favoriten sind gegen die Aktionsliste von SC Alpha 5.0.0 gepr
 Schleudersitz, Notausstieg und „Energie aus“ fragen vor dem Auslösen nach.
 Tasten wirken nur, solange das Panel-Fenster auf dem Mac den Fokus hat.
 
-Sicherheit: Die Verbindung Browser → Panel ist unverschlüsseltes HTTP mit Token in der URL. Nur im eigenen Heimnetz
-verwenden. Die Spiel-Passphrase verlässt den PC nie.
+Sicherheit: Die Verbindung Browser → Panel ist unverschlüsseltes HTTP; der Cookie wäre im Netz mitlesbar. Nur im eigenen
+Heimnetz verwenden. Die Spiel-Passphrase verlässt den PC nie.
 
 ## Performance-Logger
 

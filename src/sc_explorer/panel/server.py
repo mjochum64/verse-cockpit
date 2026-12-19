@@ -1,15 +1,20 @@
 """Cockpit-Panel: Webserver auf dem Spiele-PC für Browser auf Mac/Handy im Heimnetz.
 
-Browser ──HTTP/WebSocket (Token)──► dieser Server ──gRPC (Passphrase, nur localhost)──► Spiel
+Browser ──HTTP/WebSocket (Cookie)──► dieser Server ──gRPC (Passphrase, nur localhost)──► Spiel
 
 Lizenz §4: Aktionen werden ausschließlich auf Klick/Tastendruck des Spielers gesendet.
 Telemetrie aktualisiert nur die Anzeige und löst nie selbst eine Aktion aus.
+
+Zugang: Ein Gerät bekommt einen Cookie (Wert = Panel-Token), entweder über die Token-URL
+oder über eine Kopplungs-PIN, die im Terminal auf dem PC erscheint.
 """
 
 import asyncio
 import hmac
 import json
+import secrets
 import socket
+import time
 import tomllib
 from pathlib import Path
 
@@ -21,6 +26,54 @@ from ..proto import frame_to_dict
 
 STATIC = Path(__file__).parent / "static"
 PUSH_INTERVAL = 0.2  # 5 Hz an die Browser
+COOKIE = "sc_panel_auth"
+COOKIE_MAX_AGE = 365 * 24 * 3600
+PIN_TTL = 300          # Sekunden, die eine PIN gilt
+PIN_MAX_ATTEMPTS = 5   # danach verfällt die PIN
+PIN_MIN_INTERVAL = 1.0  # Mindestabstand zwischen zwei Versuchen
+
+
+class Pairing:
+    """Eine Kopplungs-PIN zur Zeit; gebunden an die IP, die sie angefordert hat."""
+
+    def __init__(self) -> None:
+        self.pin: str | None = None
+        self.ip: str | None = None
+        self.expires = 0.0
+        self.attempts = 0
+        self.last_try = 0.0
+
+    def start(self, ip: str) -> None:
+        self.pin = f"{secrets.randbelow(1_000_000):06d}"
+        self.ip, self.expires, self.attempts = ip, time.monotonic() + PIN_TTL, 0
+        print("\n" + "=" * 52)
+        print(f"[panel]  Kopplungs-PIN für {ip}:  {self.pin[:3]} {self.pin[3:]}")
+        print(f"[panel]  gültig {PIN_TTL // 60} Minuten. Nicht angefordert? Ignorieren.")
+        print("=" * 52 + "\n")
+
+    def confirm(self, ip: str, pin: str) -> tuple[bool, str]:
+        now = time.monotonic()
+        if now - self.last_try < PIN_MIN_INTERVAL:
+            return False, "Zu schnell – kurz warten und erneut versuchen."
+        self.last_try = now
+        if not self.pin or now > self.expires:
+            self._clear()
+            return False, "Keine gültige PIN – bitte neue PIN anfordern."
+        if ip != self.ip:
+            return False, "Diese PIN wurde von einem anderen Gerät angefordert."
+        if hmac.compare_digest(pin.replace(" ", "").encode(), self.pin.encode()):
+            self._clear()
+            print(f"[panel] Gerät gekoppelt: {ip}")
+            return True, ""
+        self.attempts += 1
+        if self.attempts >= PIN_MAX_ATTEMPTS:
+            print(f"[panel] PIN nach {PIN_MAX_ATTEMPTS} Fehlversuchen von {ip} verworfen")
+            self._clear()
+            return False, "Zu viele Fehlversuche – bitte neue PIN anfordern."
+        return False, f"PIN falsch ({PIN_MAX_ATTEMPTS - self.attempts} Versuche übrig)."
+
+    def _clear(self) -> None:
+        self.pin = self.ip = None
 
 
 def load_favorites(path: Path) -> list[dict]:
@@ -53,11 +106,17 @@ class Panel:
         self.actions: list[dict] = []
         self.actions_error = ""
         self.contract_details: dict[int, dict] = {}  # revision → details (kommen nur 1× pro Revision)
+        self.pairing = Pairing()
 
     # ---- Auth -------------------------------------------------------------
-    def _token_ok(self, request: web.Request) -> bool:
-        given = request.query.get("token", "")
-        return hmac.compare_digest(given.encode(), self.token.encode())
+    def _matches(self, given: str | None) -> bool:
+        return bool(given) and hmac.compare_digest(given.encode(), self.token.encode())
+
+    def _authed(self, request: web.Request) -> bool:
+        return self._matches(request.cookies.get(COOKIE)) or self._matches(request.query.get("token"))
+
+    def _set_cookie(self, resp: web.StreamResponse) -> None:
+        resp.set_cookie(COOKIE, self.token, max_age=COOKIE_MAX_AGE, path="/", httponly=True, samesite="Strict")
 
     @staticmethod
     def _origin_ok(request: web.Request) -> bool:
@@ -68,12 +127,38 @@ class Panel:
 
     # ---- HTTP -------------------------------------------------------------
     async def index(self, request: web.Request) -> web.StreamResponse:
-        if not self._token_ok(request):
-            return web.Response(status=403, text="Zugriff verweigert: URL mit ?token=… aus der Server-Ausgabe verwenden.")
-        return web.FileResponse(STATIC / "index.html", headers={"Cache-Control": "no-store"})
+        if self._matches(request.query.get("token")):
+            # Token-URL: Cookie setzen und auf / umleiten, damit das Token nicht im Verlauf bleibt
+            resp = web.HTTPSeeOther("/")
+            self._set_cookie(resp)
+            return resp
+        page = "index.html" if self._authed(request) else "pair.html"
+        return web.FileResponse(STATIC / page, headers={"Cache-Control": "no-store"})
+
+    async def session(self, request: web.Request) -> web.Response:
+        return web.json_response({"ok": self._authed(request)}, status=200 if self._authed(request) else 401)
+
+    async def pair_start(self, request: web.Request) -> web.Response:
+        if not self._origin_ok(request):
+            return web.Response(status=403, text="forbidden")
+        self.pairing.start(request.remote or "?")
+        return web.json_response({"ok": True, "ttl": PIN_TTL})
+
+    async def pair_confirm(self, request: web.Request) -> web.Response:
+        if not self._origin_ok(request):
+            return web.Response(status=403, text="forbidden")
+        try:
+            pin = str((await request.json()).get("pin", ""))
+        except (json.JSONDecodeError, AttributeError):
+            pin = ""
+        ok, message = self.pairing.confirm(request.remote or "?", pin)
+        resp = web.json_response({"ok": ok, "message": message}, status=200 if ok else 400)
+        if ok:
+            self._set_cookie(resp)
+        return resp
 
     async def ws(self, request: web.Request) -> web.StreamResponse:
-        if not self._token_ok(request) or not self._origin_ok(request):
+        if not self._authed(request) or not self._origin_ok(request):
             return web.Response(status=403, text="forbidden")
         ws = web.WebSocketResponse(heartbeat=20)
         await ws.prepare(request)
@@ -195,6 +280,9 @@ async def run(client: TelemetryClient, host: str, port: int, token: str, favorit
     app = web.Application()
     app.router.add_get("/", panel.index)
     app.router.add_get("/ws", panel.ws)
+    app.router.add_get("/session", panel.session)
+    app.router.add_post("/pair/start", panel.pair_start)
+    app.router.add_post("/pair/confirm", panel.pair_confirm)
     runner = web.AppRunner(app, access_log=None)
     await runner.setup()
     await web.TCPSite(runner, host, port).start()
@@ -202,8 +290,9 @@ async def run(client: TelemetryClient, host: str, port: int, token: str, favorit
     print(f"[panel] Cockpit-Panel läuft auf {host}:{port}  ({len(panel.favorites)} Favoriten aus {favorites_path})")
     hosts = _lan_ips() if host in ("0.0.0.0", "") else [host]
     for ip in hosts:
-        print(f"[panel] Im Browser öffnen:  http://{ip}:{port}/?token={token}")
-    print("[panel] Die URL enthält das Zugangstoken – nur auf eigenen Geräten verwenden.")
+        print(f"[panel] Gekoppelte Geräte:  http://{ip}:{port}/")
+    print("[panel] Neues Gerät: obige Adresse öffnen und „PIN anfordern“ – die PIN erscheint hier.")
+    print(f"[panel] Alternativ direkt koppeln: http://{hosts[0]}:{port}/?token={token}")
 
     tasks = [asyncio.create_task(panel.stream_task()), asyncio.create_task(panel.push_task())]
     try:

@@ -93,7 +93,6 @@
 
 <script>
 "use strict";
-const token = new URLSearchParams(location.search).get("token") || "";
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const short = (s, prefix) => (s || "").replace(prefix, "");
@@ -128,9 +127,16 @@ function statusOf(src, f) {
 // ---------- WebSocket ----------
 function connect() {
   const proto = location.protocol === "https:" ? "wss" : "ws";
-  ws = new WebSocket(`${proto}://${location.host}/ws?token=${encodeURIComponent(token)}`);
+  ws = new WebSocket(`${proto}://${location.host}/ws`);
   ws.onopen = () => setChip("c-ws", "Panel: verbunden", "ok");
-  ws.onclose = () => { setChip("c-ws", "Panel: getrennt", "bad"); setTimeout(connect, 2000); };
+  ws.onclose = async () => {
+    setChip("c-ws", "Panel: getrennt", "bad");
+    try {  // Kopplung ungültig geworden (z. B. Token-Datei gelöscht)? → zurück zur Kopplungsseite
+      const r = await fetch("/session", { cache: "no-store" });
+      if (r.status === 401) { location.replace("/"); return; }
+    } catch (e) { /* Server nicht erreichbar – weiter versuchen */ }
+    setTimeout(connect, 2000);
+  };
   ws.onmessage = (ev) => {
     const m = JSON.parse(ev.data);
     if (m.type === "frame") { frame = m.frame; renderFrame(); }
@@ -340,8 +346,7 @@ function log(text, cls) {
   while (el.children.length > 100) el.lastChild.remove();
 }
 
-if (!token) document.body.innerHTML = "<p style='padding:20px'>Token fehlt – die vollständige URL aus der Server-Ausgabe öffnen.</p>";
-else connect();
+connect();
 </script>
 </body>
 </html>
