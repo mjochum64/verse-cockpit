@@ -189,11 +189,11 @@ class Sim:
                 kind = k % 2
                 d = c.details
                 d.contract_id = ("mock_delivery", "mock_bounty")[kind]
-                d.title = ("Lieferung: Medizinische Vorräte", "Kopfgeld: Gesuchter Pilot")[kind]
+                d.title = ("Delivery: Medical Supplies", "Bounty: Wanted Pilot")[kind]
                 d.giver_name = ("Covalex Shipping", "Bounty Hunters Guild")[kind]
                 if done < 3:
-                    d.current_objective.text = (f"Liefere {done + 1}/3 Kisten nach Shubin Mining SMO-18",
-                                                f"Verfolge Ziel {done + 1}/3")[kind]
+                    d.current_objective.text = (f"Deliver {done + 1}/3 crates to Shubin Mining SMO-18",
+                                                f"Track target {done + 1}/3")[kind]
                 d.objectives_completed = done
                 d.objectives_total = 3
                 d.ends_at_unix_ms = int((time.time() + 40 - phase + 600) * 1000)

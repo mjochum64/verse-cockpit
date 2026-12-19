@@ -10,6 +10,15 @@ Unofficial tools for the local **Star Citizen telemetry API** (`GameTelemetrySer
 
 ## What it does
 
+<p align="center">
+  <img src="docs/images/cockpit-desktop.png" alt="Cockpit panel in a desktop browser" width="68%">
+  <img src="docs/images/cockpit-phone.png" alt="Cockpit panel on a phone" width="23%">
+</p>
+<p align="center">
+  <img src="docs/images/stats.png" alt="Statistics page" width="92%">
+</p>
+<p align="center"><sub>Screenshots from the built-in mock server, not from a real game session.</sub></p>
+
 - **Cockpit panel:** a web page for a phone, tablet or second computer on your home network. It shows live ship,
   quantum, warning-panel, pilot and contract status, and has buttons and hotkeys that trigger game actions.
   The interface is in English and German.

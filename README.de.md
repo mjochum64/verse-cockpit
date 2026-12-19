@@ -7,6 +7,15 @@ Inoffizielle Werkzeuge für die lokale **Star Citizen Telemetry API** (SDK 5.0.4
 
 [English version](README.md)
 
+<p align="center">
+  <img src="docs/images/cockpit-desktop.png" alt="Cockpit-Panel im Browser am Rechner" width="68%">
+  <img src="docs/images/cockpit-phone.png" alt="Cockpit-Panel auf dem Handy" width="23%">
+</p>
+<p align="center">
+  <img src="docs/images/stats.png" alt="Statistik-Seite" width="92%">
+</p>
+<p align="center"><sub>Screenshots aus dem eingebauten Mock-Server (englische Oberfläche), keine echte Spielsitzung.</sub></p>
+
 - **Cockpit-Panel:** Webseite für Handy, Tablet oder Zweitrechner im Heimnetz mit Live-Status (Schiff, Quantum, Warnpanel, Pilot, Kontrakt) und Buttons/Tasten für Spielaktionen
 - **Session-Logger:** protokolliert Kontostand, verfolgte Kontrakte (mit geschätztem Ertrag), Orte, Quantum-Sprünge, Tode und CrimeStat
 - **Performance-Logger:** zeichnet FPS, Frametimes, Ping und Server-FPS auf und vergleicht Läufe per Label (z. B. Proton-Versionen)
