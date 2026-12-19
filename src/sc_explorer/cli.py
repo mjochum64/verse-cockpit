@@ -117,8 +117,7 @@ async def cmd_panel(args) -> int:
     host = args.host or config.get("SC_PANEL_HOST") or "0.0.0.0"
     port = args.port or int(config.get("SC_PANEL_PORT") or 8080)
     try:
-        await run(client, host, port, config.panel_token(), Path(args.favorites),
-                  Path(args.session_db) if args.log else None)
+        await run(client, host, port, config.panel_token(), Path(args.favorites), Path(args.session_db), args.log)
     finally:
         await client.close()
     return 0

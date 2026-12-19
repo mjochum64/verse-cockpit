@@ -79,6 +79,10 @@ Läuft im Panel mit (oder ohne Panel mit `sc-explorer session record`):
 .venv/bin/sc-explorer session timeline [ID]     # Zeitleiste
 ```
 
+**Im Browser:** Im Panel oben rechts auf **Statistik →** klicken (`/stats`). Die Seite zeigt Kennzahlen,
+den Kontostand-Verlauf, aUEC/h je Sitzung, die Zeit nach Ort, Kontraktarten und eine Zeitleiste. Die laufende Sitzung
+aktualisiert sich alle 30 s. Die Seite funktioniert auch ohne `--log`; sie zeigt dann die bisher aufgezeichneten Sitzungen.
+
 Die Daten liegen in `data/sessions.sqlite`. Gespeichert wird nur bei Änderungen, der Spielername nie. Eine Sitzung
 entspricht einem Lauf von Panel bzw. Logger.
 

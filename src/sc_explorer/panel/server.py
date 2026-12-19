@@ -14,6 +14,7 @@ import hmac
 import json
 import secrets
 import socket
+import sqlite3
 import time
 import tomllib
 from pathlib import Path
@@ -95,8 +96,10 @@ def load_favorites(path: Path) -> list[dict]:
 
 
 class Panel:
-    def __init__(self, client: TelemetryClient, token: str, favorites: list[dict], logger=None):
+    def __init__(self, client: TelemetryClient, token: str, favorites: list[dict], logger=None,
+                 session_db: Path | None = None):
         self.client = client
+        self.session_db = session_db  # Quelle der Statistik-Seite (auch ohne --log lesbar)
         self.logger = logger  # optional: SessionLogger, bekommt jeden Frame
         self.token = token
         self.favorites = favorites
@@ -135,6 +138,41 @@ class Panel:
             return resp
         page = "index.html" if self._authed(request) else "pair.html"
         return web.FileResponse(STATIC / page, headers={"Cache-Control": "no-store"})
+
+    async def stats_page(self, request: web.Request) -> web.StreamResponse:
+        page = "stats.html" if self._authed(request) else "pair.html"
+        return web.FileResponse(STATIC / page, headers={"Cache-Control": "no-store"})
+
+    async def stats_api(self, request: web.Request) -> web.Response:
+        if not self._authed(request):
+            return web.json_response({"error": "nicht gekoppelt"}, status=401)
+        what = request.match_info["what"]
+        sid = request.query.get("id")
+        if sid is not None and not sid.isdigit():
+            return web.json_response({"error": "ungültige id"}, status=400)
+
+        def query():
+            from .. import sessionreport as r
+            db = r.connect(self.session_db) if self.session_db else None
+            if db is None:
+                return None
+            try:
+                if what == "sessions":
+                    return r.sessions_data(db)
+                if what == "session":
+                    return r.session_data(db, int(sid) if sid else None)
+                if what == "contracts":
+                    return r.contracts_data(db)
+            finally:
+                db.close()
+            raise web.HTTPNotFound()
+
+        try:
+            data = await asyncio.to_thread(query)
+        except sqlite3.Error as err:
+            return web.json_response({"error": f"Datenbank: {err}"}, status=503)
+        return web.json_response({"data": data, "logging": self.logger is not None},
+                                 headers={"Cache-Control": "no-store"})
 
     async def session(self, request: web.Request) -> web.Response:
         return web.json_response({"ok": self._authed(request)}, status=200 if self._authed(request) else 401)
@@ -283,17 +321,19 @@ def _lan_ips() -> list[str]:
 
 
 async def run(client: TelemetryClient, host: str, port: int, token: str, favorites_path: Path,
-              session_db: Path | None = None) -> None:
+              session_db: Path, log: bool = False) -> None:
     logger = None
-    if session_db:
+    if log:
         from ..sessionlog import SessionLogger
         logger = SessionLogger(session_db)
         print(f"[panel] Session-Logging aktiv → {session_db}")
-    panel = Panel(client, token, load_favorites(favorites_path), logger)
+    panel = Panel(client, token, load_favorites(favorites_path), logger, session_db)
     app = web.Application()
     app.router.add_get("/", panel.index)
     app.router.add_get("/ws", panel.ws)
     app.router.add_get("/session", panel.session)
+    app.router.add_get("/stats", panel.stats_page)
+    app.router.add_get("/api/stats/{what}", panel.stats_api)
     app.router.add_post("/pair/start", panel.pair_start)
     app.router.add_post("/pair/confirm", panel.pair_confirm)
     runner = web.AppRunner(app, access_log=None)
