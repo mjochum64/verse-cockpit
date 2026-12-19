@@ -2,7 +2,8 @@
 #
 # action  : exakter Name aus der Aktionsliste des Spiels (im Panel unter „Alle Aktionen“
 #           oder per `sc-explorer actions`). Die Liste kommt nur vom laufenden Spiel.
-# label   : Beschriftung des Buttons
+# label   : Beschriftung des Buttons – ein Text ("Fahrwerk") oder je Sprache
+#           ({ de = "Fahrwerk", en = "Landing gear" }); fehlt die gewählte Sprache, gilt en bzw. de
 # key     : optionale Taste (wirkt nur, solange das Panel-Fenster den Fokus hat)
 # status  : optionale Statusanzeige aus der Telemetrie:
 #           gear, vtol, transformation, lights, doors_open, doors_locked, quantum,
@@ -25,7 +26,7 @@ status = "power.powerplants"
 
 [[favorite]]
 action = "v_toggle_landing_system"
-label = "Fahrwerk"
+label = { de = "Fahrwerk", en = "Landing gear" }
 key = "g"
 status = "gear"
 
@@ -37,13 +38,13 @@ status = "vtol"
 
 [[favorite]]
 action = "v_master_mode_set_nav"
-label = "NAV-Modus"
+label = { de = "NAV-Modus", en = "NAV mode" }
 key = "1"
 status = "master_mode:NAVIGATION"
 
 [[favorite]]
 action = "v_master_mode_set_scm"
-label = "SCM-Modus"
+label = { de = "SCM-Modus", en = "SCM mode" }
 key = "2"
 status = "master_mode:SCM"
 
@@ -63,37 +64,37 @@ status = "ifcs.coupled"
 
 [[favorite]]
 action = "v_lights"
-label = "Lichter"
+label = { de = "Lichter", en = "Lights" }
 key = "l"
 status = "lights"
 
 [[favorite]]
 action = "v_toggle_all_doors"
-label = "Türen"
+label = { de = "Türen", en = "Doors" }
 key = "t"
 status = "doors_open"
 
 [[favorite]]
 action = "v_toggle_all_doorlocks"
-label = "Türschlösser"
+label = { de = "Türschlösser", en = "Door locks" }
 key = "k"
 status = "doors_locked"
 
 [[favorite]]
 action = "v_power_toggle_shields"
-label = "Schilde"
+label = { de = "Schilde", en = "Shields" }
 key = "s"
 status = "power.shield_generators"
 
 [[favorite]]
 action = "v_power_toggle_weapons"
-label = "Waffen-Energie"
+label = { de = "Waffen-Energie", en = "Weapon power" }
 key = "w"
 status = "power.weapons"
 
 [[favorite]]
 action = "v_power_toggle_thrusters"
-label = "Triebwerke"
+label = { de = "Triebwerke", en = "Thrusters" }
 key = "e"
 status = "power.engines"
 
@@ -101,24 +102,24 @@ status = "power.engines"
 
 [[favorite]]
 action = "v_atc_request"
-label = "ATC-Anfrage"
+label = { de = "ATC-Anfrage", en = "ATC request" }
 key = "a"
 
 [[favorite]]
 action = "v_toggle_docking_request"
-label = "Andocken"
+label = { de = "Andocken", en = "Docking" }
 key = "d"
 
 [[favorite]]
 action = "v_invoke_ping"
-label = "Scan-Ping"
+label = { de = "Scan-Ping", en = "Scan ping" }
 key = "p"
 
 [[favorite]]
 action = "v_light_amplification_toggle"
-label = "Nachtsicht"
+label = { de = "Nachtsicht", en = "Night vision" }
 key = "n"
 
 [[favorite]]
 action = "v_ifcs_reset_gmeter_max"
-label = "G-Spitze zurücksetzen"
+label = { de = "G-Spitze zurücksetzen", en = "Reset peak G" }

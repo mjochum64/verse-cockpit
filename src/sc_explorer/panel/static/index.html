@@ -1,11 +1,12 @@
 <!DOCTYPE html>
-<html lang="de">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<title>SC Cockpit-Panel</title>
+<title>SC Cockpit Panel</title>
+<script src="/i18n.js"></script>
 <style>
   :root {
     --bg: #0b0f14; --panel: #121922; --line: #223040; --text: #d6e2ee; --dim: #7a8ea3;
@@ -59,42 +60,50 @@
   #log .ok { color: var(--ok); } #log .bad { color: var(--bad); } #log .warn { color: var(--warn); }
   .muted { color: var(--dim); } .warn-t { color: var(--warn); } .bad-t { color: var(--bad); } .ok-t { color: var(--ok); }
   footer { color: var(--dim); font-size: 11px; padding: 0 14px 14px; }
+  .langswitch { font-size: 12px; color: var(--dim); white-space: nowrap; }
+  .langswitch button { appearance: none; background: none; border: 0; color: var(--dim); font: inherit; cursor: pointer; padding: 0 2px; }
+  .langswitch button[aria-pressed="true"] { color: var(--accent); font-weight: 700; }
 </style>
 </head>
 <body>
 <header>
-  <h1>Cockpit-Panel</h1>
+  <h1 data-i18n="cockpit.title"></h1>
   <span id="c-ws" class="chip">Panel: –</span>
-  <span id="c-game" class="chip">Spiel: –</span>
+  <span id="c-game" class="chip">–</span>
   <span id="c-state" class="chip">–</span>
   <span class="spacer"></span>
   <span id="c-perf" class="chip muted">–</span>
-  <a class="chip" href="/stats" style="color:var(--accent);text-decoration:none">Statistik →</a>
+  <a class="chip" href="/stats" style="color:var(--accent);text-decoration:none" data-i18n="nav.stats"></a>
+  <span id="lang"></span>
 </header>
 
 <main>
   <div id="status">
-    <section class="card"><h2><span>Schiff</span><span id="v-name" class="muted"></span></h2><div id="vehicle" class="muted">Kein Fahrzeug</div></section>
-    <section class="card"><h2>Quantum</h2><div id="quantum" class="muted">–</div></section>
-    <section class="card"><h2>Warnpanel</h2><div id="ann" class="ann"></div></section>
-    <section class="card"><h2><span>Pilot</span><span id="p-name" class="muted"></span></h2><div id="actor" class="muted">Keine Spielfigur</div></section>
-    <section class="card"><h2>Kontrakt</h2><div id="contract" class="muted">Kein verfolgter Kontrakt</div></section>
+    <section class="card"><h2><span data-i18n="card.ship"></span><span id="v-name" class="muted"></span></h2><div id="vehicle" class="muted" data-i18n="empty.vehicle"></div></section>
+    <section class="card"><h2 data-i18n="card.quantum"></h2><div id="quantum" class="muted">–</div></section>
+    <section class="card"><h2 data-i18n="card.ann"></h2><div id="ann" class="ann"></div></section>
+    <section class="card"><h2><span data-i18n="card.pilot"></span><span id="p-name" class="muted"></span></h2><div id="actor" class="muted" data-i18n="empty.actor"></div></section>
+    <section class="card"><h2 data-i18n="card.contract"></h2><div id="contract" class="muted" data-i18n="empty.contract"></div></section>
   </div>
 
   <div id="controls">
-    <section class="card"><h2><span>Favoriten</span><span class="muted hint" style="text-transform:none;letter-spacing:0">Tasten wirken, solange dieses Fenster den Fokus hat</span></h2>
-      <div id="favs" class="favs"><span class="muted">Warte auf Aktionsliste …</span></div></section>
-    <section class="card small"><h2><span>Alle Aktionen</span><button id="refresh" class="act" style="min-height:0;padding:2px 8px">Neu laden</button></h2>
-      <input id="filter" type="search" placeholder="Filtern …" autocomplete="off">
+    <section class="card"><h2><span data-i18n="card.favs"></span><span class="muted hint" style="text-transform:none;letter-spacing:0" data-i18n="favs.hint"></span></h2>
+      <div id="favs" class="favs"><span class="muted" data-i18n="favs.wait"></span></div></section>
+    <section class="card small"><h2><span data-i18n="card.all"></span><button id="refresh" class="act" style="min-height:0;padding:2px 8px" data-i18n="btn.reload"></button></h2>
+      <input id="filter" type="search" data-i18n-placeholder="filter.placeholder" autocomplete="off">
       <div id="all" class="muted">–</div></section>
-    <section class="card"><h2>Protokoll</h2><div id="log"></div></section>
+    <section class="card"><h2 data-i18n="card.log"></h2><div id="log"></div></section>
   </div>
 </main>
-<footer>Inoffizielles Tool, nicht von Cloud Imperium Games / RSI. Aktionen werden nur auf deinen Klick bzw. Tastendruck gesendet.</footer>
+<footer><span data-i18n="footer.unofficial"></span> <span data-i18n="footer.cockpit"></span></footer>
 
 <script>
 "use strict";
 const $ = (id) => document.getElementById(id);
+applyI18n();
+langSwitch($("lang"));
+// gRPC-Fehlercode → übersetzter Text; unbekannte Codes: Originaltext vom Server
+const rpcText = (code, fallback) => { const k = "rpc." + code, s = t(k); return code && s !== k ? s : (fallback || ""); };
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const short = (s, prefix) => (s || "").replace(prefix, "");
 const num = (v) => (v === undefined || v === null ? null : Number(v));
@@ -103,25 +112,25 @@ let ws = null, frame = null, actions = [], favorites = [], live = new Set(), act
 
 // ---------- Statusquellen für Favoriten (config/panel.toml: status = "...") ----------
 const vs = (f) => f?.vehicle?.state;
-const DEPLOY = { DEPLOYED: ["ausgefahren", "on"], RETRACTED: ["eingefahren", "off"], DEPLOYING: ["fährt aus …", "mid"], RETRACTING: ["fährt ein …", "mid"] };
+const DEPLOY = { DEPLOYED: [t("st.deployed"), "on"], RETRACTED: [t("st.retracted"), "off"], DEPLOYING: [t("st.deploying"), "mid"], RETRACTING: [t("st.retracting"), "mid"] };
 function deploy(v) { const s = short(v, "VEHICLE_COMPONENT_DEPLOYMENT_STATE_"); return DEPLOY[s] || (v ? [s, ""] : null); }
 const STATUS = {
   gear: (f) => deploy(vs(f)?.flight?.state?.gear),
   vtol: (f) => deploy(vs(f)?.flight?.state?.vtol),
   transformation: (f) => deploy(vs(f)?.flight?.state?.transformation),
-  lights: (f) => vs(f) ? (vs(f).lights_enabled ? ["an", "on"] : ["aus", "off"]) : null,
-  doors_open: (f) => { const s = short(vs(f)?.doors?.open_state, "DOOR_OPEN_STATE_"); return s ? (s === "OPENED" ? ["offen", "on"] : ["zu", "off"]) : null; },
-  doors_locked: (f) => { const s = short(vs(f)?.doors?.lock_state, "DOOR_LOCK_STATE_"); return s ? (s === "LOCKED" ? ["verriegelt", "on"] : ["entriegelt", "off"]) : null; },
-  master_mode: (f) => { const m = vs(f)?.master_mode; if (!m) return null; const s = short(m.mode, "VEHICLE_MASTER_MODE_"); return [s + (m.spooled ? "" : " (spoolt)"), m.spooled ? "on" : "mid"]; },
+  lights: (f) => vs(f) ? (vs(f).lights_enabled ? [t("st.on"), "on"] : [t("st.off"), "off"]) : null,
+  doors_open: (f) => { const s = short(vs(f)?.doors?.open_state, "DOOR_OPEN_STATE_"); return s ? (s === "OPENED" ? [t("st.open"), "on"] : [t("st.closed"), "off"]) : null; },
+  doors_locked: (f) => { const s = short(vs(f)?.doors?.lock_state, "DOOR_LOCK_STATE_"); return s ? (s === "LOCKED" ? [t("st.locked"), "on"] : [t("st.unlocked"), "off"]) : null; },
+  master_mode: (f) => { const m = vs(f)?.master_mode; if (!m) return null; const s = short(m.mode, "VEHICLE_MASTER_MODE_"); return [s + (m.spooled ? "" : t("st.spooling_suffix")), m.spooled ? "on" : "mid"]; },
   quantum: (f) => { const s = short(vs(f)?.quantum_travel?.state, "QUANTUM_TRAVEL_STATE_"); return s ? [s, s === "TRAVELING" ? "on" : ""] : null; },
 };
 function statusOf(src, f) {
   if (!src || !f) return null;
   if (STATUS[src]) return STATUS[src](f);
   if (src.startsWith("master_mode:")) { const m = vs(f)?.master_mode; if (!m) return null; const want = src.slice(12).toUpperCase(), cur = short(m.mode, "VEHICLE_MASTER_MODE_");
-    return cur === want ? [m.spooled ? "aktiv" : "spoolt …", m.spooled ? "on" : "mid"] : ["aktuell: " + cur, "off"]; }
-  if (src.startsWith("power.")) { const p = vs(f)?.power; if (!p) return null; return p[src.slice(6)] ? ["an", "on"] : ["aus", "off"]; }
-  if (src.startsWith("ifcs.")) { const a = vs(f)?.flight?.settings?.["ifcs_" + src.slice(5)]; if (!a) return null; return a.active ? ["aktiv", "on"] : [a.enabled ? "inaktiv" : "n. v.", "off"]; }
+    return cur === want ? [m.spooled ? t("st.active") : t("st.spooling"), m.spooled ? "on" : "mid"] : [t("st.current", { m: cur }), "off"]; }
+  if (src.startsWith("power.")) { const p = vs(f)?.power; if (!p) return null; return p[src.slice(6)] ? [t("st.on"), "on"] : [t("st.off"), "off"]; }
+  if (src.startsWith("ifcs.")) { const a = vs(f)?.flight?.settings?.["ifcs_" + src.slice(5)]; if (!a) return null; return a.active ? [t("st.active"), "on"] : [a.enabled ? t("st.inactive") : t("st.na"), "off"]; }
   return ["? " + src, ""];
 }
 
@@ -129,9 +138,9 @@ function statusOf(src, f) {
 function connect() {
   const proto = location.protocol === "https:" ? "wss" : "ws";
   ws = new WebSocket(`${proto}://${location.host}/ws`);
-  ws.onopen = () => setChip("c-ws", "Panel: verbunden", "ok");
+  ws.onopen = () => setChip("c-ws", t("chip.panel", { s: t("panel.connected") }), "ok");
   ws.onclose = async () => {
-    setChip("c-ws", "Panel: getrennt", "bad");
+    setChip("c-ws", t("chip.panel", { s: t("panel.disconnected") }), "bad");
     try {  // Kopplung ungültig geworden (z. B. Token-Datei gelöscht)? → zurück zur Kopplungsseite
       const r = await fetch("/session", { cache: "no-store" });
       if (r.status === 401) { location.replace("/"); return; }
@@ -142,36 +151,37 @@ function connect() {
     const m = JSON.parse(ev.data);
     if (m.type === "frame") { frame = m.frame; renderFrame(); }
     else if (m.type === "conn") renderConn(m);
-    else if (m.type === "actions") { actions = m.actions; favorites = m.favorites; actionsError = m.error; live = new Set(actions.map((a) => a.action)); renderActions(); }
+    else if (m.type === "actions") { actions = m.actions; favorites = m.favorites; actionsError = rpcText(m.error_code, m.error); live = new Set(actions.map((a) => a.action)); renderActions(); }
     else if (m.type === "result") onResult(m);
   };
 }
 function send(obj) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(obj)); }
 function setChip(id, text, cls) { const el = $(id); el.textContent = text; el.className = "chip " + (cls || ""); }
 
-const CONN = { connecting: ["verbinde …", "warn"], connected: ["verbunden", "ok"], disconnected: ["getrennt", "bad"], auth_error: ["Passphrase abgelehnt", "bad"], starting: ["startet", "warn"] };
+const CONN = { connecting: "warn", connected: "ok", disconnected: "bad", auth_error: "bad", starting: "warn" };
 function renderConn(m) {
-  const [t, c] = CONN[m.state] || [m.state, ""];
-  setChip("c-game", "Spiel: " + t, c);
-  $("c-game").title = m.detail || "";
-  if (m.state !== "connected") log(`Spiel: ${t} ${m.detail || ""}`, c === "bad" ? "bad" : "warn");
+  const txt = CONN[m.state] ? t("conn." + m.state) : m.state, c = CONN[m.state] || "";
+  const detail = rpcText(m.code, m.detail);  // ohne Code: Adresse o. Ä.
+  setChip("c-game", t("chip.game", { s: txt }), c);
+  $("c-game").title = detail;
+  if (m.state !== "connected") log(t("log.game", { state: txt, detail }), c === "bad" ? "bad" : "warn");
 }
 
 // ---------- Aktionen ----------
-const RESULT = { ok: ["ausgelöst", "ok"], rate_limited: ["zu schnell", "warn"], map_inactive: ["hier nicht verfügbar", "warn"],
-  filtered: ["vom Spiel blockiert", "warn"], unknown_action: ["unbekannt / nicht erlaubt", "bad"], hold_not_allowed: ["Halten nicht erlaubt", "bad"],
-  failed: ["fehlgeschlagen", "bad"], unspecified: ["unbekannt", "bad"], error: ["Fehler", "bad"] };
+const RESULT = { ok: "ok", rate_limited: "warn", map_inactive: "warn", filtered: "warn", unknown_action: "bad",
+  hold_not_allowed: "bad", failed: "bad", unspecified: "bad", error: "bad" };
 
 // Folgenschwere Aktionen nur nach Rückfrage (gegen versehentliches Antippen)
-const CONFIRM = { v_self_destruct: "Selbstzerstörung", v_eject: "Schleudersitz", v_emergency_exit: "Notausstieg", v_power_set_off: "gesamte Energie AUS" };
+const CONFIRM = new Set(["v_self_destruct", "v_eject", "v_emergency_exit", "v_power_set_off"]);  // Texte: confirm.<aktion> in i18n.js
 function trigger(action, holdMs) {
-  if (!live.has(action)) { log(`${action}: nicht in der Aktionsliste des Spiels`, "bad"); return; }
-  if (CONFIRM[action] && !confirm(`Wirklich auslösen: ${CONFIRM[action]} (${action})?`)) { log(`${action}: abgebrochen`, "warn"); return; }
+  if (!live.has(action)) { log(t("log.not_in_list", { action }), "bad"); return; }
+  if (CONFIRM.has(action) && !confirm(t("confirm.question", { what: t("confirm." + action), action }))) { log(t("log.cancelled", { action }), "warn"); return; }
   send({ type: "trigger", action, hold_ms: holdMs || undefined });
 }
 function onResult(m) {
-  const [t, c] = RESULT[m.status] || [m.status, "bad"];
-  log(`${m.action} → ${t}${m.message ? " (" + m.message + ")" : ""}`, c);
+  const c = RESULT[m.status] || "bad", txt = RESULT[m.status] ? t("res." + m.status) : m.status;
+  const msg = rpcText(m.code, m.message);  // ohne Code: Text des Spiels
+  log(`${m.action} → ${txt}${msg ? " (" + msg + ")" : ""}`, c);
   document.querySelectorAll(`button[data-action="${CSS.escape(m.action)}"]`).forEach((b) => {
     b.classList.add(c === "ok" ? "flash-ok" : "flash-bad");
     setTimeout(() => b.classList.remove("flash-ok", "flash-bad"), 700);
@@ -181,13 +191,13 @@ function onResult(m) {
 function renderActions() {
   const fav = $("favs");
   fav.innerHTML = "";
-  if (!favorites.length) fav.innerHTML = '<span class="muted">Keine Favoriten – in config/panel.toml eintragen.</span>';
+  if (!favorites.length) fav.innerHTML = `<span class="muted">${esc(t("favs.none"))}</span>`;
   for (const f of favorites) {
     const b = document.createElement("button");
     b.className = "act"; b.dataset.action = f.action; b.dataset.status = f.status || "";
     b.disabled = !live.has(f.action);
-    b.title = f.action + (b.disabled ? " – nicht in der Aktionsliste des Spiels" : "");
-    b.innerHTML = `<span class="t">${esc(f.label)}</span><span class="s">${b.disabled ? "nicht verfügbar" : ""}</span>` + (f.key ? `<kbd>${esc(f.key.toUpperCase())}</kbd>` : "");
+    b.title = f.action + (b.disabled ? t("fav.unavailable_title") : "");
+    b.innerHTML = `<span class="t">${esc(pick(f.label))}</span><span class="s">${b.disabled ? esc(t("fav.unavailable")) : ""}</span>` + (f.key ? `<kbd>${esc(f.key.toUpperCase())}</kbd>` : "");
     b.onclick = () => trigger(f.action, f.hold_ms);
     fav.appendChild(b);
   }
@@ -199,9 +209,9 @@ function renderAll() {
   const q = $("filter").value.trim().toLowerCase();
   const box = $("all");
   if (actionsError) { box.innerHTML = `<span class="bad-t">${esc(actionsError)}</span>`; return; }
-  if (!actions.length) { box.innerHTML = '<span class="muted">Noch keine Aktionsliste (Spiel verbunden? „Game Telemetry Actions“ = Yes?)</span>'; return; }
+  if (!actions.length) { box.innerHTML = `<span class="muted">${esc(t("actions.none"))}</span>`; return; }
   const groups = {};
-  for (const a of actions) if (!q || a.action.toLowerCase().includes(q) || a.category.toLowerCase().includes(q)) (groups[a.category || "ohne Kategorie"] ||= []).push(a);
+  for (const a of actions) if (!q || a.action.toLowerCase().includes(q) || a.category.toLowerCase().includes(q)) (groups[a.category || t("actions.nocat")] ||= []).push(a);
   const open = new Set([...box.querySelectorAll("details[open]")].map((d) => d.dataset.cat));
   box.innerHTML = "";
   for (const [cat, list] of Object.entries(groups)) {
@@ -212,13 +222,13 @@ function renderAll() {
     for (const a of list) {
       const b = document.createElement("button");
       b.className = "act"; b.dataset.action = a.action;
-      b.innerHTML = `<span class="t">${esc(a.action)}</span>` + (a.holdable ? '<span class="s">haltbar</span>' : "");
+      b.innerHTML = `<span class="t">${esc(a.action)}</span>` + (a.holdable ? `<span class="s">${esc(t("actions.holdable"))}</span>` : "");
       b.onclick = () => trigger(a.action);
       g.appendChild(b);
     }
     d.appendChild(g); box.appendChild(d);
   }
-  if (!box.children.length) box.innerHTML = '<span class="muted">Keine Treffer</span>';
+  if (!box.children.length) box.innerHTML = `<span class="muted">${esc(t("actions.nomatch"))}</span>`;
 }
 $("filter").addEventListener("input", renderAll);
 $("refresh").onclick = () => send({ type: "refresh_actions" });
@@ -249,18 +259,18 @@ function bar(label, ratio, text, invert) {
 }
 function fmtDur(s) { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(x).padStart(2, "0"); }
 function fmtDist(m) { if (m === null) return "–"; if (m > 1e9) return (m / 1e9).toFixed(2) + " Gm"; if (m > 1e6) return (m / 1e6).toFixed(1) + " Mm"; if (m > 1e3) return (m / 1e3).toFixed(1) + " km"; return Math.round(m) + " m"; }
-function fmtUec(v) { return Number(v || 0).toLocaleString("de-DE") + " aUEC"; }
+function fmtUec(v) { return Number(v || 0).toLocaleString(LOCALE) + " aUEC"; }
 
 function renderFrame() {
   const f = frame, g = f.game || {};
   const gs = short(g.state, "GAME_STATE_");
-  setChip("c-state", (gs || "–") + (g.menu_open ? " · Menü" : ""), gs === "IN_GAME" && !g.menu_open ? "ok" : "warn");
+  setChip("c-state", (gs || "–") + (g.menu_open ? t("state.menu") : ""), gs === "IN_GAME" && !g.menu_open ? "ok" : "warn");
   const d = g.debug;
-  $("c-perf").textContent = d ? `${Number(d.fps).toFixed(0)} FPS · ${d.network ? Math.round(d.network.ping_ms) + " ms" : "–"}${d.shard_name ? " · " + d.shard_name : ""}` : "Debug-Info aus";
+  $("c-perf").textContent = d ? `${Number(d.fps).toFixed(0)} FPS · ${d.network ? Math.round(d.network.ping_ms) + " ms" : "–"}${d.shard_name ? " · " + d.shard_name : ""}` : t("perf.debug_off");
 
   const v = vs(f);
   $("v-name").textContent = v ? v.name : "";
-  if (!v) { $("vehicle").innerHTML = "Kein Fahrzeug"; $("vehicle").className = "muted"; $("quantum").innerHTML = "–"; $("ann").innerHTML = ""; }
+  if (!v) { $("vehicle").textContent = t("empty.vehicle"); $("vehicle").className = "muted"; $("quantum").innerHTML = "–"; $("ann").innerHTML = ""; }
   else {
     const ins = v.flight?.instruments || {};
     const sh = v.shields;
@@ -268,33 +278,33 @@ function renderFrame() {
     $("vehicle").className = "";
     $("vehicle").innerHTML = `
       <div class="kv">
-        <span class="k">Geschwindigkeit</span><span class="v big">${ins.speed !== undefined ? Math.round(ins.speed) + " m/s" : "–"}</span>
-        <span class="k">Kurs</span><span class="v">${ins.heading !== undefined ? Math.round(ins.heading) + "°" : "–"}</span>
-        <span class="k">Höhe / Radar</span><span class="v">${ins.altitude !== undefined ? Math.round(ins.altitude) + " m" : "–"} / ${ins.radar_altitude !== undefined ? Math.round(ins.radar_altitude) + " m" : "–"}</span>
-        <span class="k">Steigrate</span><span class="v">${ins.vertical_speed_indicator !== undefined ? Number(ins.vertical_speed_indicator).toFixed(1) + " m/s" : "–"}</span>
-        <span class="k">G (Spitze)</span><span class="v">${ins.g_meter ? Number(ins.g_meter.current).toFixed(1) + " (" + Number(ins.g_meter.max).toFixed(1) + ")" : "–"}</span>
-        <span class="k">Master-Mode</span><span class="v">${statusOf("master_mode", f)?.[0] ?? "–"}</span>
-        <span class="k">Fahrwerk</span><span class="v">${statusOf("gear", f)?.[0] ?? "–"}</span>
-        <span class="k">Gelandet</span><span class="v">${v.flight?.state?.is_landed ? "ja" : "nein"}</span>
-        ${faces ? `<span class="k">Schilde V/H/L/R</span><span class="v">${faces}</span>` : ""}
+        <span class="k">${t("v.speed")}</span><span class="v big">${ins.speed !== undefined ? Math.round(ins.speed) + " m/s" : "–"}</span>
+        <span class="k">${t("v.heading")}</span><span class="v">${ins.heading !== undefined ? Math.round(ins.heading) + "°" : "–"}</span>
+        <span class="k">${t("v.altitude")}</span><span class="v">${ins.altitude !== undefined ? Math.round(ins.altitude) + " m" : "–"} / ${ins.radar_altitude !== undefined ? Math.round(ins.radar_altitude) + " m" : "–"}</span>
+        <span class="k">${t("v.vsi")}</span><span class="v">${ins.vertical_speed_indicator !== undefined ? Number(ins.vertical_speed_indicator).toFixed(1) + " m/s" : "–"}</span>
+        <span class="k">${t("v.g")}</span><span class="v">${ins.g_meter ? Number(ins.g_meter.current).toFixed(1) + " (" + Number(ins.g_meter.max).toFixed(1) + ")" : "–"}</span>
+        <span class="k">${t("v.master_mode")}</span><span class="v">${statusOf("master_mode", f)?.[0] ?? "–"}</span>
+        <span class="k">${t("v.gear")}</span><span class="v">${statusOf("gear", f)?.[0] ?? "–"}</span>
+        <span class="k">${t("v.landed")}</span><span class="v">${v.flight?.state?.is_landed ? t("yes") : t("no")}</span>
+        ${faces ? `<span class="k">${t("v.faces")}</span><span class="v">${faces}</span>` : ""}
       </div>
       <div class="meters">
-        ${bar("Wasserstoff", num(ins.hydrogen_fuel))}
-        ${bar("Quantum-Treibstoff", num(ins.quantum_fuel))}
-        ${bar("Hülle", num(v.health))}
-        ${bar("Schilde", sh ? num(sh.level) : null)}
-        ${bar("Boost" + (ins.boost?.critical ? " · KRITISCH" : ""), ins.boost ? num(ins.boost.reserves) : null)}
+        ${bar(t("v.hydrogen"), num(ins.hydrogen_fuel))}
+        ${bar(t("v.quantum_fuel"), num(ins.quantum_fuel))}
+        ${bar(t("v.hull"), num(v.health))}
+        ${bar(t("v.shields"), sh ? num(sh.level) : null)}
+        ${bar(t("v.boost") + (ins.boost?.critical ? t("v.critical") : ""), ins.boost ? num(ins.boost.reserves) : null)}
       </div>`;
     const q = v.quantum_travel;
-    if (!q) $("quantum").innerHTML = '<span class="muted">Kein Quantum-Antrieb</span>';
+    if (!q) $("quantum").innerHTML = `<span class="muted">${esc(t("q.none"))}</span>`;
     else {
       const qs = short(q.state, "QUANTUM_TRAVEL_STATE_");
       $("quantum").innerHTML = `<div class="kv">
-        <span class="k">Zustand</span><span class="v ${qs === "TRAVELING" ? "ok-t" : ""}">${qs}</span>
-        <span class="k">Ziel</span><span class="v">${esc(q.destination?.display_name ?? "–")}</span>
-        <span class="k">Ankunft in</span><span class="v big">${q.eta_seconds !== undefined ? fmtDur(q.eta_seconds) : "–"}</span>
-        <span class="k">Restdistanz</span><span class="v">${fmtDist(num(q.remaining_distance_m))}</span>
-      </div>` + (qs === "ALIGNING" ? `<div class="meters">${bar("Spool", num(q.spool_ratio))}${bar("Kalibrierung", num(q.calibration_ratio))}</div>` : "");
+        <span class="k">${t("q.state")}</span><span class="v ${qs === "TRAVELING" ? "ok-t" : ""}">${qs}</span>
+        <span class="k">${t("q.dest")}</span><span class="v">${esc(q.destination?.display_name ?? "–")}</span>
+        <span class="k">${t("q.eta")}</span><span class="v big">${q.eta_seconds !== undefined ? fmtDur(q.eta_seconds) : "–"}</span>
+        <span class="k">${t("q.dist")}</span><span class="v">${fmtDist(num(q.remaining_distance_m))}</span>
+      </div>` + (qs === "ALIGNING" ? `<div class="meters">${bar(t("q.spool"), num(q.spool_ratio))}${bar(t("q.calib"), num(q.calibration_ratio))}</div>` : "");
     }
     const a = v.annunciators;
     $("ann").innerHTML = a ? ["pwr", "wpn", "thr", "shld", "cool", "qdrv", "radr", "prox", "hit", "misl"]
@@ -303,7 +313,7 @@ function renderFrame() {
 
   const ac = f.actor;
   $("p-name").textContent = ac?.state?.player_name || "";
-  if (!ac) { $("actor").innerHTML = "Keine Spielfigur"; $("actor").className = "muted"; $("contract").innerHTML = "–"; }
+  if (!ac) { $("actor").textContent = t("empty.actor"); $("actor").className = "muted"; $("contract").innerHTML = "–"; }
   else {
     const vit = ac.vitals || {}, st = ac.state || {}, env = ac.environment || {};
     const loc = st.location;
@@ -311,29 +321,29 @@ function renderFrame() {
     const cs = Number(st.crime_stat || 0);
     $("actor").className = "";
     $("actor").innerHTML = `<div class="kv">
-        <span class="k">Ort</span><span class="v">${esc(loc?.hierarchy?.map((x) => x.display_name || x.id).join(" › ") || "–")}</span>
-        <span class="k">Jurisdiktion</span><span class="v">${esc(loc?.jurisdiction?.display_name ?? "–")}${loc?.armistice_zone ? ' · <span class="ok-t">Armistice</span>' : ""}</span>
-        <span class="k">CrimeStat</span><span class="v ${cs ? "bad-t" : ""}">${cs}</span>
-        <span class="k">Guthaben</span><span class="v">${fmtUec(st.uec_balance)}</span>
-        <span class="k">Puls</span><span class="v">${vit.heart_rate !== undefined ? Math.round(vit.heart_rate) + " BPM" : "–"}</span>
-        <span class="k">Außentemp. / Atemluft</span><span class="v">${env.external_temperature !== undefined ? Number(env.external_temperature).toFixed(0) + " °C" : "–"} / ${env.breathable_atmosphere ? "ja" : '<span class="warn-t">nein</span>'}</span>
+        <span class="k">${t("a.location")}</span><span class="v">${esc(loc?.hierarchy?.map((x) => x.display_name || x.id).join(" › ") || "–")}</span>
+        <span class="k">${t("a.jurisdiction")}</span><span class="v">${esc(loc?.jurisdiction?.display_name ?? "–")}${loc?.armistice_zone ? ' · <span class="ok-t">Armistice</span>' : ""}</span>
+        <span class="k">${t("a.crimestat")}</span><span class="v ${cs ? "bad-t" : ""}">${cs}</span>
+        <span class="k">${t("a.balance")}</span><span class="v">${fmtUec(st.uec_balance)}</span>
+        <span class="k">${t("a.pulse")}</span><span class="v">${vit.heart_rate !== undefined ? Math.round(vit.heart_rate) + " BPM" : "–"}</span>
+        <span class="k">${t("a.ext")}</span><span class="v">${env.external_temperature !== undefined ? Number(env.external_temperature).toFixed(0) + " °C" : "–"} / ${env.breathable_atmosphere ? t("yes") : `<span class="warn-t">${t("no")}</span>`}</span>
       </div>
       <div class="meters">
-        ${bar("Gesundheit", g2r(vit.health))}${bar("Sauerstoff", g2r(vit.oxygen))}
-        ${bar("Hunger", g2r(vit.hunger))}${bar("Durst", g2r(vit.thirst))}
+        ${bar(t("a.health"), g2r(vit.health))}${bar(t("a.oxygen"), g2r(vit.oxygen))}
+        ${bar(t("a.hunger"), g2r(vit.hunger))}${bar(t("a.thirst"), g2r(vit.thirst))}
       </div>`;
     const c = st.tracked_contract?.details;
-    if (!st.tracked_contract) $("contract").innerHTML = '<span class="muted">Kein verfolgter Kontrakt</span>';
-    else if (!c) $("contract").innerHTML = '<span class="muted">Details folgen mit der nächsten Revision …</span>';
+    if (!st.tracked_contract) $("contract").innerHTML = `<span class="muted">${esc(t("empty.contract"))}</span>`;
+    else if (!c) $("contract").innerHTML = `<span class="muted">${esc(t("c.pending"))}</span>`;
     else {
       const now = Number(f.header?.game_time_unix_ms || Date.now());
       const left = c.ends_at_unix_ms !== undefined ? (Number(c.ends_at_unix_ms) - now) / 1000 : null;
       $("contract").innerHTML = `<div class="kv">
-        <span class="k">Titel</span><span class="v">${esc(c.title)}</span>
-        <span class="k">Auftraggeber</span><span class="v">${esc(c.giver_name || "–")}</span>
-        <span class="k">Ziel</span><span class="v">${esc(c.current_objective?.text ?? "–")}</span>
-        <span class="k">Fortschritt</span><span class="v">${c.objectives_completed ?? 0} / ${c.objectives_total ?? 0}</span>
-        <span class="k">Läuft ab in</span><span class="v big ${left !== null && left < 300 ? "bad-t" : ""}">${left === null ? "kein Limit" : fmtDur(left)}</span>
+        <span class="k">${t("c.title")}</span><span class="v">${esc(c.title)}</span>
+        <span class="k">${t("c.giver")}</span><span class="v">${esc(c.giver_name || "–")}</span>
+        <span class="k">${t("c.objective")}</span><span class="v">${esc(c.current_objective?.text ?? "–")}</span>
+        <span class="k">${t("c.progress")}</span><span class="v">${c.objectives_completed ?? 0} / ${c.objectives_total ?? 0}</span>
+        <span class="k">${t("c.expires")}</span><span class="v big ${left !== null && left < 300 ? "bad-t" : ""}">${left === null ? t("c.nolimit") : fmtDur(left)}</span>
       </div>`;
     }
   }
@@ -342,7 +352,7 @@ function renderFrame() {
 
 function log(text, cls) {
   const el = $("log"), row = document.createElement("div");
-  row.className = cls || ""; row.textContent = new Date().toLocaleTimeString("de-DE") + "  " + text;
+  row.className = cls || ""; row.textContent = new Date().toLocaleTimeString(LOCALE) + "  " + text;
   el.prepend(row);
   while (el.children.length > 100) el.lastChild.remove();
 }

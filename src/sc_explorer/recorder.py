@@ -18,7 +18,7 @@ async def record(client: TelemetryClient, out: Path, seconds: float | None) -> i
     deadline = time.monotonic() + seconds if seconds else None
     out.parent.mkdir(parents=True, exist_ok=True)
 
-    def on_status(state: str, detail: str) -> None:
+    def on_status(state: str, detail: str, code: str = "") -> None:
         print(f"[record] {state}: {detail}")
 
     with out.open("w", encoding="utf-8") as fh:

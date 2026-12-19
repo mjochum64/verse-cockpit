@@ -85,7 +85,7 @@ async def record(client: TelemetryClient, db_path: Path, label: str, minutes: fl
     warned = False
     count = 0
 
-    def on_status(state: str, detail: str) -> None:
+    def on_status(state: str, detail: str, code: str = "") -> None:
         print(f"[perf] {state}: {detail}")
 
     try:

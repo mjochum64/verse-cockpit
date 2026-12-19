@@ -63,6 +63,12 @@ sudo firewall-cmd --reload
 Die mitgelieferten Favoriten sind gegen die Aktionsliste von SC Alpha 5.0.0 geprüft. Selbstzerstörung,
 Schleudersitz, Notausstieg und „Energie aus“ fragen vor dem Auslösen nach.
 Tasten wirken nur, solange das Panel-Fenster auf dem Mac den Fokus hat.
+Beschriftungen können zweisprachig sein: `label = { de = "Fahrwerk", en = "Landing gear" }`; ein einfacher Text gilt für beide Sprachen.
+
+**Sprache:** Die Oberfläche gibt es auf Deutsch und Englisch. Ohne eigene Wahl gilt die Browsersprache (Deutsch bei `de*`, sonst
+Englisch); der Umschalter **DE | EN** oben rechts überschreibt das und wird im Browser gespeichert. Namen aus dem Spiel (Orte,
+Kontrakte, Schiffe) erscheinen so, wie das Spiel sie liefert. Weitere Sprachen: Block in
+`src/sc_explorer/panel/static/i18n.js` kopieren und in `LANGS` eintragen.
 
 Sicherheit: Die Verbindung Browser → Panel ist unverschlüsseltes HTTP; der Cookie wäre im Netz mitlesbar. Nur im eigenen
 Heimnetz verwenden. Die Spiel-Passphrase verlässt den PC nie.

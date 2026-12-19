@@ -326,7 +326,7 @@ async def record(client, db_path: Path) -> None:
     import asyncio
     logger = SessionLogger(db_path)
 
-    def on_status(state: str, detail: str) -> None:
+    def on_status(state: str, detail: str, code: str = "") -> None:
         print(f"[session] {state}: {detail}")
 
     try:

@@ -52,26 +52,27 @@ class Pairing:
         print(f"[panel]  gültig {PIN_TTL // 60} Minuten. Nicht angefordert? Ignorieren.")
         print("=" * 52 + "\n")
 
-    def confirm(self, ip: str, pin: str) -> tuple[bool, str]:
+    def confirm(self, ip: str, pin: str) -> dict:
+        """Ergebnis als Code für die (übersetzte) Oberfläche: ok, too_fast, no_pin, other_device, pin_wrong, too_many."""
         now = time.monotonic()
         if now - self.last_try < PIN_MIN_INTERVAL:
-            return False, "Zu schnell – kurz warten und erneut versuchen."
+            return {"ok": False, "code": "too_fast"}
         self.last_try = now
         if not self.pin or now > self.expires:
             self._clear()
-            return False, "Keine gültige PIN – bitte neue PIN anfordern."
+            return {"ok": False, "code": "no_pin"}
         if ip != self.ip:
-            return False, "Diese PIN wurde von einem anderen Gerät angefordert."
+            return {"ok": False, "code": "other_device"}
         if hmac.compare_digest(pin.replace(" ", "").encode(), self.pin.encode()):
             self._clear()
             print(f"[panel] Gerät gekoppelt: {ip}")
-            return True, ""
+            return {"ok": True, "code": "ok"}
         self.attempts += 1
         if self.attempts >= PIN_MAX_ATTEMPTS:
             print(f"[panel] PIN nach {PIN_MAX_ATTEMPTS} Fehlversuchen von {ip} verworfen")
             self._clear()
-            return False, "Zu viele Fehlversuche – bitte neue PIN anfordern."
-        return False, f"PIN falsch ({PIN_MAX_ATTEMPTS - self.attempts} Versuche übrig)."
+            return {"ok": False, "code": "too_many"}
+        return {"ok": False, "code": "pin_wrong", "remaining": PIN_MAX_ATTEMPTS - self.attempts}
 
     def _clear(self) -> None:
         self.pin = self.ip = None
@@ -87,7 +88,7 @@ def load_favorites(path: Path) -> list[dict]:
             continue
         favs.append({
             "action": fav["action"],
-            "label": fav.get("label", fav["action"]),
+            "label": fav.get("label", fav["action"]),  # Text oder {de = "…", en = "…"}
             "key": str(fav.get("key", "")).lower(),
             "status": fav.get("status", ""),
             "hold_ms": int(fav.get("hold_ms", 0)),
@@ -106,9 +107,10 @@ class Panel:
         self.sockets: set[web.WebSocketResponse] = set()
         self.frame = None
         self.frame_seq_sent = -1
-        self.conn = {"state": "starting", "detail": ""}
+        self.conn = {"state": "starting", "detail": "", "code": ""}
         self.actions: list[dict] = []
         self.actions_error = ""
+        self.actions_error_code = ""
         self.contract_details: dict[int, dict] = {}  # revision → details (kommen nur 1× pro Revision)
         self.pairing = Pairing()
 
@@ -138,6 +140,10 @@ class Panel:
             return resp
         page = "index.html" if self._authed(request) else "pair.html"
         return web.FileResponse(STATIC / page, headers={"Cache-Control": "no-store"})
+
+    async def i18n(self, request: web.Request) -> web.StreamResponse:
+        # Übersetzungen auch ohne Kopplung (die Kopplungsseite braucht sie); enthält keine Daten
+        return web.FileResponse(STATIC / "i18n.js", headers={"Cache-Control": "no-cache"})
 
     async def stats_page(self, request: web.Request) -> web.StreamResponse:
         page = "stats.html" if self._authed(request) else "pair.html"
@@ -190,9 +196,9 @@ class Panel:
             pin = str((await request.json()).get("pin", ""))
         except (json.JSONDecodeError, AttributeError):
             pin = ""
-        ok, message = self.pairing.confirm(request.remote or "?", pin)
-        resp = web.json_response({"ok": ok, "message": message}, status=200 if ok else 400)
-        if ok:
+        result = self.pairing.confirm(request.remote or "?", pin)
+        resp = web.json_response(result, status=200 if result["ok"] else 400)
+        if result["ok"]:
             self._set_cookie(resp)
         return resp
 
@@ -230,11 +236,12 @@ class Panel:
     async def _trigger(self, action: str, hold_ms: int | None, peer: str | None) -> dict:
         try:
             resp = await self.client.trigger(action, hold_ms)
-            status, message = status_name(resp.status), resp.message
+            status, message, code = status_name(resp.status), resp.message, ""
         except grpc.aio.AioRpcError as err:
-            status, message = "error", describe_rpc_error(err)
+            status, message, code = "error", describe_rpc_error(err), err.code().name
         print(f"[panel] {peer}: {action}{f' (hold {hold_ms} ms)' if hold_ms else ''} → {status} {message}".rstrip())
-        return {"type": "result", "action": action, "status": status, "message": message}
+        # message: Text des Spiels (unübersetzt) bzw. deutscher Fehlertext; code: für die Übersetzung im Browser
+        return {"type": "result", "action": action, "status": status, "message": message, "code": code}
 
     async def load_actions(self) -> None:
         try:
@@ -243,18 +250,20 @@ class Panel:
                 ({"action": a.action_name, "category": a.category, "holdable": a.holdable} for a in actions),
                 key=lambda a: (a["category"], a["action"]),
             )
-            self.actions_error = ""
+            self.actions_error = self.actions_error_code = ""
             print(f"[panel] {len(self.actions)} auslösbare Aktionen geladen")
         except grpc.aio.AioRpcError as err:
             self.actions_error = describe_rpc_error(err)
+            self.actions_error_code = err.code().name
             print(f"[panel] Aktionsliste nicht ladbar: {self.actions_error}")
         await self._broadcast(self._actions_msg())
 
     def _actions_msg(self) -> dict:
-        return {"type": "actions", "actions": self.actions, "favorites": self.favorites, "error": self.actions_error}
+        return {"type": "actions", "actions": self.actions, "favorites": self.favorites,
+                "error": self.actions_error, "error_code": self.actions_error_code}
 
-    def _set_conn(self, state: str, detail: str) -> None:
-        self.conn = {"state": state, "detail": detail}
+    def _set_conn(self, state: str, detail: str, code: str = "") -> None:
+        self.conn = {"state": state, "detail": detail, "code": code}
         print(f"[panel] Spiel: {state} {detail}")
         asyncio.get_running_loop().create_task(self._broadcast({"type": "conn", **self.conn}))
         if state == "connected":
@@ -276,7 +285,7 @@ class Panel:
                     if tc.HasField("details"):
                         self.contract_details = {tc.revision: frame_to_dict(tc.details)}
         except AuthError as err:
-            self._set_conn("auth_error", str(err))
+            self._set_conn("auth_error", str(err), "UNAUTHENTICATED")
 
     def _frame_dict(self) -> dict:
         d = frame_to_dict(self.frame)
@@ -332,6 +341,7 @@ async def run(client: TelemetryClient, host: str, port: int, token: str, favorit
     app.router.add_get("/", panel.index)
     app.router.add_get("/ws", panel.ws)
     app.router.add_get("/session", panel.session)
+    app.router.add_get("/i18n.js", panel.i18n)
     app.router.add_get("/stats", panel.stats_page)
     app.router.add_get("/api/stats/{what}", panel.stats_api)
     app.router.add_post("/pair/start", panel.pair_start)

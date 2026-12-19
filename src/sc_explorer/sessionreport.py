@@ -4,7 +4,10 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
-from .sessionlog import OUTCOME_DONE
+from .sessionlog import OUTCOME_DONE, OUTCOME_OPEN, OUTCOME_UNCLEAR
+
+# In der Datenbank stehen die Ergebnisse als deutscher Text; nach außen gehen sprachneutrale Codes.
+OUTCOME_CODES = {OUTCOME_DONE: "done", OUTCOME_UNCLEAR: "unclear", OUTCOME_OPEN: "open", None: "running"}
 
 MIN_RATE_SECONDS = 60  # darunter wird kein „pro Stunde“ berechnet
 
@@ -69,7 +72,8 @@ def session_data(db: sqlite3.Connection, session_id: int | None) -> dict | None:
         contracts.append({
             "first_seen": c["first_seen"], "ended_at": c["ended_at"], "duration": dur, "title": c["title"],
             "giver": c["giver"], "completed": c["objectives_completed"] or 0, "total": c["objectives_total"] or 0,
-            "outcome": c["outcome"] or "läuft", "reward": c["reward_estimate"] or 0,
+            "outcome": c["outcome"] or "läuft", "outcome_code": OUTCOME_CODES.get(c["outcome"], "unclear"),
+            "reward": c["reward_estimate"] or 0,
             "per_hour": _rate(c["reward_estimate"] or None, dur),
         })
 
@@ -102,33 +106,51 @@ def contracts_data(db: sqlite3.Connection) -> list[dict]:
 
 
 def _timeline_items(db: sqlite3.Connection, sid: int) -> list[dict]:
+    """Sprachneutrale Einträge: ts, kind und Felder je Art (Texte baut die CLI bzw. der Browser)."""
     items: list[dict] = []
-
-    def add(ts, kind, text):
-        items.append({"ts": ts, "kind": kind, "text": text})
-
     for r in db.execute("SELECT * FROM locations WHERE session_id = ?", (sid,)):
-        add(r["entered"], "location", f"Ort: {r['location']}" + (" (Armistice)" if r["armistice"] else ""))
+        items.append({"ts": r["entered"], "kind": "location", "location": r["location"], "armistice": bool(r["armistice"])})
     for r in db.execute("SELECT * FROM balance WHERE session_id = ? AND delta IS NOT NULL", (sid,)):
-        add(r["ts"], "balance", f"{_uec(r['delta'], True)} aUEC → {_uec(r['uec'])}" + (" (Kontrakt)" if r["contract_row"] else ""))
+        items.append({"ts": r["ts"], "kind": "balance", "delta": r["delta"], "uec": r["uec"], "contract": r["contract_row"] is not None})
     for r in db.execute("SELECT * FROM contracts WHERE session_id = ?", (sid,)):
-        add(r["first_seen"], "contract", f"Kontrakt verfolgt: {r['title']}" + (f" ({r['giver']})" if r["giver"] else ""))
+        items.append({"ts": r["first_seen"], "kind": "contract_start", "title": r["title"], "giver": r["giver"]})
         if r["ended_at"]:
-            add(r["ended_at"], "contract", f"Kontrakt beendet – {r['outcome']}: {r['title']}")
+            items.append({"ts": r["ended_at"], "kind": "contract_end", "title": r["title"],
+                          "outcome": r["outcome"], "outcome_code": OUTCOME_CODES.get(r["outcome"], "unclear")})
     for r in db.execute(
         "SELECT cs.* FROM contract_steps cs JOIN contracts c ON c.id = cs.contract_row WHERE c.session_id = ?", (sid,)
     ):
         if r["objective"]:
-            add(r["ts"], "objective", f"Ziel {r['completed']}/{r['total']}: {r['objective']}")
+            items.append({"ts": r["ts"], "kind": "objective", "completed": r["completed"], "total": r["total"], "text": r["objective"]})
     for r in db.execute("SELECT * FROM quantum_jumps WHERE session_id = ?", (sid,)):
-        dist = f", {r['distance_m'] / 1e9:.1f} Gm" if r["distance_m"] else ""
-        add(r["started"], "quantum", f"Quantum → {r['destination'] or '?'}{dist}")
+        items.append({"ts": r["started"], "kind": "quantum", "destination": r["destination"], "distance_m": r["distance_m"]})
     for r in db.execute("SELECT * FROM events WHERE session_id = ?", (sid,)):
-        add(r["ts"], "event", f"Ereignis: {r['type']}")
+        items.append({"ts": r["ts"], "kind": "event", "event": r["type"]})
     for r in db.execute("SELECT * FROM crimestat WHERE session_id = ? AND old IS NOT NULL", (sid,)):
-        add(r["ts"], "crime", f"CrimeStat {r['old']} → {r['new']}" + (f" ({r['jurisdiction']})" if r["jurisdiction"] else ""))
+        items.append({"ts": r["ts"], "kind": "crime", "old": r["old"], "new": r["new"], "jurisdiction": r["jurisdiction"]})
     items.sort(key=lambda x: x["ts"])
     return items
+
+
+def _timeline_text(i: dict) -> str:
+    k = i["kind"]
+    if k == "location":
+        return f"Ort: {i['location']}" + (" (Armistice)" if i["armistice"] else "")
+    if k == "balance":
+        return f"{_uec(i['delta'], True)} aUEC → {_uec(i['uec'])}" + (" (Kontrakt)" if i["contract"] else "")
+    if k == "contract_start":
+        return f"Kontrakt verfolgt: {i['title']}" + (f" ({i['giver']})" if i["giver"] else "")
+    if k == "contract_end":
+        return f"Kontrakt beendet – {i['outcome']}: {i['title']}"
+    if k == "objective":
+        return f"  Ziel {i['completed']}/{i['total']}: {i['text']}"
+    if k == "quantum":
+        return f"Quantum → {i['destination'] or '?'}" + (f", {i['distance_m'] / 1e9:.1f} Gm" if i["distance_m"] else "")
+    if k == "event":
+        return f"Ereignis: {i['event']}"
+    if k == "crime":
+        return f"CrimeStat {i['old']} → {i['new']}" + (f" ({i['jurisdiction']})" if i["jurisdiction"] else "")
+    return k
 
 
 # ---- Textausgabe (CLI) ----------------------------------------------------------
@@ -233,5 +255,4 @@ def timeline(path: Path, session_id: int | None) -> str:
         return "Sitzung nicht gefunden."
     s = d["summary"]
     head = f"Zeitleiste Sitzung {s['id']} ({_t(s['started_at'], '%Y-%m-%d')})"
-    indent = lambda kind: "  " if kind == "objective" else ""  # noqa: E731
-    return "\n".join([head, "-" * len(head)] + [f"{_t(i['ts'])}  {indent(i['kind'])}{i['text']}" for i in d["timeline"]])
+    return "\n".join([head, "-" * len(head)] + [f"{_t(i['ts'])}  {_timeline_text(i)}" for i in d["timeline"]])

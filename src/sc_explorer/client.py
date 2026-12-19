@@ -7,7 +7,7 @@ import grpc
 
 from .proto import api_pb2, api_pb2_grpc
 
-StatusCallback = Callable[[str, str], None]  # (zustand, detail)
+StatusCallback = Callable[[str, str, str], None]  # (zustand, detail, code) – code: gRPC-Statusname bzw. STREAM_ENDED
 
 
 class AuthError(Exception):
@@ -59,9 +59,9 @@ class TelemetryClient:
     ) -> AsyncIterator["api_pb2.TelemetryStreamResponse"]:
         """Liefert Frames; verbindet nach Abbrüchen neu (Backoff 0,5–5 s). Bei UNAUTHENTICATED: AuthError."""
 
-        def report(state: str, detail: str = "") -> None:
+        def report(state: str, detail: str = "", code: str = "") -> None:
             if on_status:
-                on_status(state, detail)
+                on_status(state, detail, code)
 
         delay = 0.5
         while True:
@@ -75,14 +75,14 @@ class TelemetryClient:
                         delay = 0.5
                         report("connected", self.addr)
                     yield frame
-                report("disconnected", "Stream vom Spiel beendet")
+                report("disconnected", "Stream vom Spiel beendet", "STREAM_ENDED")
             except grpc.aio.AioRpcError as err:
                 if err.code() == grpc.StatusCode.UNAUTHENTICATED:
-                    report("auth_error", describe_rpc_error(err))
+                    report("auth_error", describe_rpc_error(err), err.code().name)
                     raise AuthError(describe_rpc_error(err)) from err
                 if err.code() == grpc.StatusCode.RESOURCE_EXHAUSTED:
                     delay = max(delay, 1.5)
-                report("disconnected", describe_rpc_error(err))
+                report("disconnected", describe_rpc_error(err), err.code().name)
                 if not reconnect:
                     raise
             if not reconnect:

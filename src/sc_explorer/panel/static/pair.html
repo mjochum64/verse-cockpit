@@ -1,43 +1,50 @@
 <!DOCTYPE html>
-<html lang="de">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SC Cockpit-Panel – Gerät koppeln</title>
+<title>SC Cockpit Panel</title>
+<script src="/i18n.js"></script>
 <style>
   :root { --bg: #0b0f14; --panel: #121922; --line: #223040; --text: #d6e2ee; --dim: #7a8ea3; --accent: #3fb6ff; --ok: #39d98a; --bad: #ff4d5e; }
   * { box-sizing: border-box; }
   body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: var(--bg); color: var(--text); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; padding: 20px; }
   .card { width: min(420px, 100%); background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 22px; }
+  .top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
   h1 { margin: 0 0 6px; font-size: 15px; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
   p { color: var(--dim); margin: 0 0 16px; }
-  button { appearance: none; width: 100%; padding: 12px; border-radius: 8px; border: 1px solid var(--accent); background: #16202b; color: var(--text); font: inherit; font-weight: 600; cursor: pointer; }
-  button:disabled { opacity: .4; cursor: default; }
+  button.main { appearance: none; width: 100%; padding: 12px; border-radius: 8px; border: 1px solid var(--accent); background: #16202b; color: var(--text); font: inherit; font-weight: 600; cursor: pointer; }
+  button.main:disabled { opacity: .4; cursor: default; }
   input { width: 100%; margin: 0 0 12px; padding: 12px; border-radius: 8px; border: 1px solid var(--line); background: #0f151c; color: var(--text);
           font: 600 28px/1 ui-monospace, monospace; letter-spacing: .3em; text-align: center; }
   #step2 { display: none; margin-top: 18px; }
   #msg { min-height: 1.4em; margin-top: 12px; font-size: 14px; }
   .bad { color: var(--bad); } .ok { color: var(--ok); }
   footer { margin-top: 16px; font-size: 11px; color: var(--dim); }
+  .langswitch { font-size: 12px; color: var(--dim); white-space: nowrap; }
+  .langswitch button { appearance: none; background: none; border: 0; color: var(--dim); font: inherit; cursor: pointer; padding: 0 2px; }
+  .langswitch button[aria-pressed="true"] { color: var(--accent); font-weight: 700; }
 </style>
 </head>
 <body>
 <div class="card">
-  <h1>Gerät koppeln</h1>
-  <p>Dieses Gerät ist noch nicht für das Cockpit-Panel freigegeben. Fordere eine PIN an. Sie erscheint im Terminal auf dem Spiele-PC, in dem <code>sc-explorer panel</code> läuft.</p>
-  <button id="start">PIN anfordern</button>
+  <div class="top"><h1 data-i18n="pair.title"></h1><span id="lang"></span></div>
+  <p data-i18n="pair.intro"></p>
+  <button id="start" class="main" data-i18n="pair.request"></button>
   <div id="step2">
-    <p>PIN aus dem Terminal eingeben (gültig 5 Minuten):</p>
+    <p data-i18n="pair.enter"></p>
     <input id="pin" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="000000">
-    <button id="confirm">Koppeln</button>
+    <button id="confirm" class="main" data-i18n="pair.confirm"></button>
   </div>
   <div id="msg"></div>
-  <footer>Inoffizielles Tool, nicht von Cloud Imperium Games / RSI.</footer>
+  <footer data-i18n="footer.unofficial"></footer>
 </div>
 <script>
 "use strict";
 const $ = (id) => document.getElementById(id);
-const msg = (t, cls) => { $("msg").textContent = t; $("msg").className = cls || ""; };
+const msg = (text, cls) => { $("msg").textContent = text; $("msg").className = cls || ""; };
+applyI18n();
+langSwitch($("lang"));
 
 $("start").onclick = async () => {
   $("start").disabled = true;
@@ -45,23 +52,23 @@ $("start").onclick = async () => {
     const r = await fetch("/pair/start", { method: "POST" });
     if (!r.ok) throw new Error("HTTP " + r.status);
     $("step2").style.display = "block";
-    $("start").textContent = "Neue PIN anfordern";
+    $("start").textContent = t("pair.request_again");
     $("pin").value = ""; $("pin").focus();
-    msg("PIN wurde im Terminal auf dem PC angezeigt.");
-  } catch (e) { msg("Anfrage fehlgeschlagen: " + e.message, "bad"); }
+    msg(t("pair.requested"));
+  } catch (e) { msg(t("pair.failed", { e: e.message }), "bad"); }
   setTimeout(() => { $("start").disabled = false; }, 3000);
 };
 
 async function confirmPin() {
   const pin = $("pin").value.replace(/\D/g, "");
-  if (pin.length !== 6) { msg("Die PIN hat 6 Ziffern.", "bad"); return; }
+  if (pin.length !== 6) { msg(t("pair.six_digits"), "bad"); return; }
   $("confirm").disabled = true;
   try {
     const r = await fetch("/pair/confirm", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pin }) });
     const d = await r.json();
-    if (d.ok) { msg("Gekoppelt – Panel wird geladen …", "ok"); location.replace("/"); return; }
-    msg(d.message || "PIN falsch.", "bad");
-  } catch (e) { msg("Anfrage fehlgeschlagen: " + e.message, "bad"); }
+    if (d.ok) { msg(t("pair.paired"), "ok"); location.replace(location.pathname === "/stats" ? "/stats" : "/"); return; }
+    msg(t("pair." + d.code, { n: d.remaining }), "bad");
+  } catch (e) { msg(t("pair.failed", { e: e.message }), "bad"); }
   setTimeout(() => { $("confirm").disabled = false; }, 1000);
 }
 $("confirm").onclick = confirmPin;
