@@ -11,4 +11,4 @@ Star Citizen.
 Changes: none.
 
 When a game patch changes the schema, replace these files with the ones from the matching SDK release and run
-`scripts/gen_proto.sh` again.
+`python scripts/gen_proto.py` again (with the Python of the virtual environment).

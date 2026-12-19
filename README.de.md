@@ -34,7 +34,7 @@ git clone https://github.com/mjochum64/verse-cockpit.git verse-cockpit
 cd verse-cockpit
 python3 -m venv .venv
 .venv/bin/pip install grpcio-tools -e .
-scripts/gen_proto.sh
+.venv/bin/python scripts/gen_proto.py
 cp .env.example .env      # dann SC_TELEMETRY_PASSPHRASE in .env eintragen
 ```
 

@@ -1,4 +1,4 @@
-"""Importiert die generierten Protobuf-/gRPC-Module (siehe scripts/gen_proto.sh)."""
+"""Importiert die generierten Protobuf-/gRPC-Module (siehe scripts/gen_proto.py)."""
 
 import sys
 from pathlib import Path
@@ -7,7 +7,7 @@ from google.protobuf import json_format
 
 _GEN = Path(__file__).parent / "gen"
 if not (_GEN / "sc").is_dir():
-    raise ImportError(f"Generierte Stubs fehlen in {_GEN}. Zuerst scripts/gen_proto.sh ausführen.")
+    raise ImportError(f"Generierte Stubs fehlen in {_GEN}. Zuerst `python scripts/gen_proto.py` mit dem Python der virtuellen Umgebung ausführen.")
 if str(_GEN) not in sys.path:
     sys.path.insert(0, str(_GEN))
 

@@ -47,7 +47,7 @@ git clone https://github.com/mjochum64/verse-cockpit.git verse-cockpit
 cd verse-cockpit
 python3 -m venv .venv
 .venv/bin/pip install grpcio-tools -e .
-scripts/gen_proto.sh
+.venv/bin/python scripts/gen_proto.py
 cp .env.example .env      # then put your passphrase into .env
 ```
 
@@ -58,8 +58,7 @@ git clone https://github.com/mjochum64/verse-cockpit.git verse-cockpit
 cd verse-cockpit
 py -m venv .venv
 .venv\Scripts\pip install grpcio-tools -e .
-mkdir src\verse_cockpit\gen
-.venv\Scripts\python -m grpc_tools.protoc -I proto --python_out=src/verse_cockpit/gen --pyi_out=src/verse_cockpit/gen --grpc_python_out=src/verse_cockpit/gen proto/sc/game/telemetry/v1/api.proto proto/sc/game/telemetry/v1/types.proto
+.venv\Scripts\python scripts\gen_proto.py
 copy .env.example .env
 ```
 
