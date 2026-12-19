@@ -24,3 +24,7 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[project.urls]
+Homepage = "https://github.com/mjochum64/verse-cockpit"
+Issues = "https://github.com/mjochum64/verse-cockpit/issues"

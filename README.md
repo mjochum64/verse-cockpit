@@ -34,7 +34,7 @@ updated.
 Linux / macOS:
 
 ```bash
-git clone <repository-url> verse-cockpit
+git clone https://github.com/mjochum64/verse-cockpit.git verse-cockpit
 cd verse-cockpit
 python3 -m venv .venv
 .venv/bin/pip install grpcio-tools -e .
@@ -45,7 +45,7 @@ cp .env.example .env      # then put your passphrase into .env
 Windows (PowerShell, untested):
 
 ```powershell
-git clone <repository-url> verse-cockpit
+git clone https://github.com/mjochum64/verse-cockpit.git verse-cockpit
 cd verse-cockpit
 py -m venv .venv
 .venv\Scripts\pip install grpcio-tools -e .
