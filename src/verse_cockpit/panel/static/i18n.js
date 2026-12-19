@@ -108,6 +108,13 @@ const I18N = {
     "stats.load_error": "Fehler beim Laden: {e}",
     "stats.footer": "Ergebnis und Ertrag von Kontrakten sind Schätzungen: Die API meldet weder Abschluss noch Belohnung. Nur verfolgte Kontrakte werden erfasst.",
     "unit.million": "Mio",
+
+    // Tabs
+    "tab.overview": "Übersicht", "tab.flight": "Flug", "tab.quantum": "Quantum", "tab.systems": "Systeme",
+    "tab.pilot": "Pilot", "tab.stats": "Statistik", "tab.fullscreen": "Vollbild",
+    "tab.placeholder": "Dieser Tab ist in der Vorschau noch leer. Die Daten stehen bis dahin in der Übersicht.",
+    "fl.controls": "Flugsteuerung", "fl.nofavs": "Keine Favoriten mit tab = \"flight\" in config/panel.toml.",
+    "fl.altitude": "Höhe", "fl.radar": "Radarhöhe", "fl.g": "G (Spitze)", "fl.decoupled": "Coupled",
   },
   en: {
     "lang.switch": "Language",
@@ -205,6 +212,12 @@ const I18N = {
     "stats.load_error": "Loading failed: {e}",
     "stats.footer": "Contract outcome and earnings are estimates: the API reports neither completion nor reward. Only tracked contracts are recorded.",
     "unit.million": "M",
+
+    "tab.overview": "Overview", "tab.flight": "Flight", "tab.quantum": "Quantum", "tab.systems": "Systems",
+    "tab.pilot": "Pilot", "tab.stats": "Statistics", "tab.fullscreen": "Fullscreen",
+    "tab.placeholder": "This tab is still empty in the preview. Until then, its data is on the overview.",
+    "fl.controls": "Flight controls", "fl.nofavs": "No favorites with tab = \"flight\" in config/panel.toml.",
+    "fl.altitude": "Altitude", "fl.radar": "Radar altitude", "fl.g": "G (peak)", "fl.decoupled": "Coupled",
   },
 };
 

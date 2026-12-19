@@ -63,6 +63,49 @@
   .langswitch { font-size: 12px; color: var(--dim); white-space: nowrap; }
   .langswitch button { appearance: none; background: none; border: 0; color: var(--dim); font: inherit; cursor: pointer; padding: 0 2px; }
   .langswitch button[aria-pressed="true"] { color: var(--accent); font-weight: 700; }
+
+  /* ---------- Tabs (Tablet quer: Leiste links; schmal: Leiste oben, waagerecht) ---------- */
+  #app { display: flex; align-items: flex-start; }
+  #views { flex: 1; min-width: 0; }
+  .view[hidden] { display: none !important; }
+  #rail { flex: none; width: 104px; display: flex; flex-direction: column; gap: 8px; padding: 12px 0 12px 12px;
+          position: sticky; top: 52px; max-height: calc(100vh - 52px); overflow-y: auto; }
+  #rail .tab { appearance: none; display: flex; align-items: center; justify-content: center; width: 100%; min-height: 60px; padding: 8px 6px; border-radius: 10px;
+               border: 1px solid var(--line); background: var(--panel); color: var(--dim); font: 600 13px/1.2 inherit;
+               text-align: center; cursor: pointer; text-decoration: none; touch-action: manipulation; }
+  #rail .tab[aria-selected="true"] { color: var(--text); border-color: var(--accent); background: #16202b; box-shadow: inset 3px 0 0 var(--accent); }
+  #rail .tab.link { color: var(--accent); }
+  #rail .tab.fs { margin-top: auto; min-height: 44px; font-weight: 500; }
+  @media (max-width: 820px) {
+    #app { flex-direction: column; align-items: stretch; }
+    #rail { flex-direction: row; width: auto; position: static; max-height: none; overflow-x: auto; padding: 10px 12px 0; }
+    #rail .tab { width: auto; min-width: 84px; min-height: 44px; }
+    #rail .tab.fs { margin-top: 0; }
+  }
+  .placeholder { padding: 12px; }
+  .placeholder .card { padding: 24px; color: var(--dim); }
+
+  /* ---------- Flug-Tab ---------- */
+  .flight { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 12px; padding: 12px; }
+  @media (max-width: 1000px) { .flight { grid-template-columns: minmax(0, 1fr); } }
+  .flight section.card { margin: 0; }
+  .fl-speed { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--line); padding-bottom: 8px; margin-bottom: 10px; }
+  .fl-speed .num { font-size: clamp(48px, min(13vh, 15vw), 120px); line-height: 1; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .fl-speed .unit { font-size: 20px; color: var(--dim); margin-left: 6px; font-weight: 500; }
+  .fl-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .tile { background: #0f151c; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; min-height: clamp(70px, 11vh, 110px); }
+  .tile .k { color: var(--dim); font-size: 12px; text-transform: uppercase; letter-spacing: .06em; }
+  .tile .v { font-size: clamp(20px, min(4.2vh, 6vw), 36px); font-weight: 600; font-variant-numeric: tabular-nums; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tile .v small { font-size: 14px; color: var(--dim); font-weight: 500; }
+  .tile .v.word { font-size: clamp(18px, min(3.4vh, 5vw), 30px); }  /* Text wie „eingefahren“ statt Zahl */
+  .tile .v.on { color: var(--ok); } .tile .v.mid { color: var(--warn); } .tile .v.off { color: var(--text); }
+  .tile svg { width: 22px; height: 22px; vertical-align: -3px; margin-left: 6px; }
+  .flight .meters { margin-top: 12px; }
+  .favs.big { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .favs.big button.act { min-height: clamp(84px, 14vh, 130px); padding: 14px; font-size: 18px; }
+  .favs.big button.act .s { font-size: 14px; }
+  @media (max-width: 600px) { .fl-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .tile { min-height: 64px; } }
+  .fl-empty { font-size: 22px; color: var(--dim); padding: 40px 0; text-align: center; }
 </style>
 </head>
 <body>
@@ -77,7 +120,18 @@
   <span id="lang"></span>
 </header>
 
-<main>
+<div id="app">
+<nav id="rail" role="tablist" aria-orientation="vertical">
+  <button class="tab" role="tab" data-tab="overview" data-i18n="tab.overview"></button>
+  <button class="tab" role="tab" data-tab="flight" data-i18n="tab.flight"></button>
+  <button class="tab" role="tab" data-tab="quantum" data-i18n="tab.quantum"></button>
+  <button class="tab" role="tab" data-tab="systems" data-i18n="tab.systems"></button>
+  <button class="tab" role="tab" data-tab="pilot" data-i18n="tab.pilot"></button>
+  <a class="tab link" href="/stats" data-i18n="tab.stats"></a>
+  <button class="tab fs" id="fullscreen" type="button" data-i18n="tab.fullscreen"></button>
+</nav>
+<div id="views">
+<main id="view-overview" class="view" role="tabpanel">
   <div id="status">
     <section class="card"><h2><span data-i18n="card.ship"></span><span id="v-name" class="muted"></span></h2><div id="vehicle" class="muted" data-i18n="empty.vehicle"></div></section>
     <section class="card"><h2 data-i18n="card.quantum"></h2><div id="quantum" class="muted">–</div></section>
@@ -95,6 +149,22 @@
     <section class="card"><h2 data-i18n="card.log"></h2><div id="log"></div></section>
   </div>
 </main>
+
+<div id="view-flight" class="view flight" role="tabpanel" hidden>
+  <section class="card">
+    <h2><span data-i18n="card.ship"></span><span id="fl-name" class="muted"></span></h2>
+    <div id="fl-body"><div class="fl-empty" data-i18n="empty.vehicle"></div></div>
+  </section>
+  <section class="card">
+    <h2 data-i18n="fl.controls"></h2>
+    <div id="fl-favs" class="favs big"></div>
+  </section>
+</div>
+<div id="view-quantum" class="view placeholder" role="tabpanel" hidden><section class="card" data-i18n="tab.placeholder"></section></div>
+<div id="view-systems" class="view placeholder" role="tabpanel" hidden><section class="card" data-i18n="tab.placeholder"></section></div>
+<div id="view-pilot" class="view placeholder" role="tabpanel" hidden><section class="card" data-i18n="tab.placeholder"></section></div>
+</div>
+</div>
 <footer><span data-i18n="footer.unofficial"></span> <span data-i18n="footer.cockpit"></span></footer>
 
 <script>
@@ -188,19 +258,25 @@ function onResult(m) {
   });
 }
 
+function favButton(f) {
+  const b = document.createElement("button");
+  b.className = "act"; b.dataset.action = f.action; b.dataset.status = f.status || "";
+  b.disabled = !live.has(f.action);
+  b.title = f.action + (b.disabled ? t("fav.unavailable_title") : "");
+  b.innerHTML = `<span class="t">${esc(pick(f.label))}</span><span class="s">${b.disabled ? esc(t("fav.unavailable")) : ""}</span>` + (f.key ? `<kbd>${esc(f.key.toUpperCase())}</kbd>` : "");
+  b.onclick = () => trigger(f.action, f.hold_ms);
+  return b;
+}
+
 function renderActions() {
   const fav = $("favs");
   fav.innerHTML = "";
   if (!favorites.length) fav.innerHTML = `<span class="muted">${esc(t("favs.none"))}</span>`;
-  for (const f of favorites) {
-    const b = document.createElement("button");
-    b.className = "act"; b.dataset.action = f.action; b.dataset.status = f.status || "";
-    b.disabled = !live.has(f.action);
-    b.title = f.action + (b.disabled ? t("fav.unavailable_title") : "");
-    b.innerHTML = `<span class="t">${esc(pick(f.label))}</span><span class="s">${b.disabled ? esc(t("fav.unavailable")) : ""}</span>` + (f.key ? `<kbd>${esc(f.key.toUpperCase())}</kbd>` : "");
-    b.onclick = () => trigger(f.action, f.hold_ms);
-    fav.appendChild(b);
-  }
+  for (const f of favorites) fav.appendChild(favButton(f));
+  // Flug-Tab: Favoriten mit tab = "flight"
+  const fl = $("fl-favs"), flFavs = favorites.filter((f) => f.tab === "flight");
+  fl.innerHTML = flFavs.length ? "" : `<span class="muted">${esc(t("fl.nofavs"))}</span>`;
+  for (const f of flFavs) fl.appendChild(favButton(f));
   renderAll();
   updateFavStatus();
 }
@@ -241,7 +317,7 @@ document.addEventListener("keydown", (e) => {
 });
 
 function updateFavStatus() {
-  document.querySelectorAll("#favs button.act").forEach((b) => {
+  document.querySelectorAll(".favs button.act").forEach((b) => {
     if (b.disabled) return;
     const st = statusOf(b.dataset.status, frame);
     const s = b.querySelector(".s");
@@ -261,6 +337,66 @@ function bar(label, ratio, text, invert, progress) {
 function fmtDur(s) { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(x).padStart(2, "0"); }
 function fmtDist(m) { if (m === null) return "–"; if (m > 1e9) return (m / 1e9).toFixed(2) + " Gm"; if (m > 1e6) return (m / 1e6).toFixed(1) + " Mm"; if (m > 1e3) return (m / 1e3).toFixed(1) + " km"; return Math.round(m) + " m"; }
 function fmtUec(v) { return Number(v || 0).toLocaleString(LOCALE) + " aUEC"; }
+
+// ---------- Flug-Tab ----------
+const fix = (v, d) => (v === undefined || v === null ? "–" : Number(v).toLocaleString(LOCALE, { minimumFractionDigits: d, maximumFractionDigits: d }));
+function tile(label, value, unit, cls) {
+  return `<div class="tile"><div class="k">${esc(label)}</div><div class="v ${cls || ""}">${value}${unit ? ` <small>${unit}</small>` : ""}</div></div>`;
+}
+function renderFlight(f) {
+  const v = vs(f);
+  $("fl-name").textContent = v ? v.name : "";
+  if (!v) { $("fl-body").innerHTML = `<div class="fl-empty">${esc(t("empty.vehicle"))}</div>`; return; }
+  const ins = v.flight?.instruments || {};
+  const vsi = num(ins.vertical_speed_indicator);
+  const vsiArrow = vsi === null || Math.abs(vsi) < 0.5 ? "" : (vsi > 0 ? "▲ " : "▼ ");
+  const hdg = num(ins.heading);
+  const compass = hdg === null ? "" : `<svg viewBox="-12 -12 24 24" aria-hidden="true"><circle r="11" fill="none" stroke="#3a4a5c" stroke-width="1.5"/><path d="M0,-9 L4,5 L0,2 L-4,5 Z" fill="var(--accent)" transform="rotate(${hdg})"/></svg>`;
+  const spd = num(ins.speed), fast = spd !== null && spd >= 10000;  // im Quantum-Sprung: km/s statt Riesenzahl
+  // Master-Mode kurz (NAV/SCM/…); gelb mit „…“, solange er spoolt
+  const mmRaw = v.master_mode, mmName = mmRaw ? short(mmRaw.mode, "VEHICLE_MASTER_MODE_") : "";
+  const mm = mmRaw ? [(({ NAVIGATION: "NAV" })[mmName] || mmName) + (mmRaw.spooled ? "" : " …"), mmRaw.spooled ? "on" : "mid"] : null;
+  const gear = statusOf("gear", f);
+  const landed = v.flight?.state?.is_landed;
+  $("fl-body").innerHTML = `
+    <div class="fl-speed">
+      <div><span class="num">${spd === null ? "–" : Math.round(fast ? spd / 1000 : spd).toLocaleString(LOCALE)}</span><span class="unit">${fast ? "km/s" : "m/s"}</span></div>
+      <div class="muted">${esc(t("v.speed"))}</div>
+    </div>
+    <div class="fl-tiles">
+      ${tile(t("v.heading"), (hdg === null ? "–" : Math.round(hdg) + "°") + compass)}
+      ${tile(t("fl.altitude"), fix(ins.altitude, 0), "m")}
+      ${tile(t("fl.radar"), fix(ins.radar_altitude, 0), "m")}
+      ${tile(t("v.vsi"), vsiArrow + fix(vsi, 1), "m/s")}
+      ${tile(t("fl.g"), fix(ins.g_meter?.current, 1), ins.g_meter ? `(${fix(ins.g_meter.max, 1)})` : "")}
+      ${tile(t("v.master_mode"), esc(mm?.[0] ?? "–"), "", mm?.[1])}
+      ${tile(t("v.gear"), esc(gear?.[0] ?? "–"), "", "word " + (gear?.[1] || ""))}
+      ${tile(t("v.landed"), landed ? t("yes") : t("no"), "", "word " + (landed ? "on" : ""))}
+      ${tile(t("fl.decoupled"), esc(statusOf("ifcs.coupled", f)?.[0] ?? "–"), "", "word " + (statusOf("ifcs.coupled", f)?.[1] || ""))}
+    </div>
+    <div class="meters">
+      ${bar(t("v.hydrogen"), num(ins.hydrogen_fuel))}
+      ${bar(t("v.boost") + (ins.boost?.critical ? t("v.critical") : ""), ins.boost ? num(ins.boost.reserves) : null)}
+    </div>`;
+}
+
+// ---------- Tabs ----------
+const TABS = ["overview", "flight", "quantum", "systems", "pilot"];
+function showTab(id) {
+  if (!TABS.includes(id)) id = "overview";
+  for (const tab of TABS) $("view-" + tab).hidden = tab !== id;
+  document.querySelectorAll("#rail .tab[data-tab]").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === id)));
+  localStorage.setItem("sc_tab", id);
+  if (location.hash !== "#" + id) history.replaceState(null, "", "#" + id);
+  if (id === "flight" && frame) renderFlight(frame);
+}
+document.querySelectorAll("#rail .tab[data-tab]").forEach((b) => { b.onclick = () => showTab(b.dataset.tab); });
+addEventListener("hashchange", () => showTab(location.hash.slice(1)));
+showTab(location.hash.slice(1) || localStorage.getItem("sc_tab") || "overview");
+// Vollbild (Android-Chrome blendet Adress- und Statusleiste aus); nur auf Tipp möglich
+const fsBtn = $("fullscreen");
+if (!document.documentElement.requestFullscreen) fsBtn.hidden = true;
+fsBtn.onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {}));
 
 function renderFrame() {
   const f = frame, g = f.game || {};
@@ -348,6 +484,7 @@ function renderFrame() {
       </div>`;
     }
   }
+  if (!$("view-flight").hidden) renderFlight(f);
   updateFavStatus();
 }
 

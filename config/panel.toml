@@ -11,6 +11,7 @@
 #           power.<powerplants|engines|weapons|coolers|life_support|gravity_generators|sensors|shield_generators|shield_emitters>,
 #           ifcs.<coupled|esp|gravity_compensation|g_safe|cruise_mode|speed_limiter|proximity_assist|stability|core|...>
 # hold_ms : optional, nur für „haltbare“ Aktionen (max. 10000)
+# tab     : optional, zeigt den Button zusätzlich in einem Tab des Panels (derzeit: flight)
 #
 # Namen geprüft gegen die Aktionsliste des Spiels (SC Alpha 5.0.0, 191 Aktionen, 2026-12-19).
 # Favoriten, die das Spiel nicht kennt, erscheinen ausgegraut.
@@ -20,30 +21,35 @@
 
 [[favorite]]
 action = "v_flightready"
+tab = "flight"
 label = "Flight Ready"
 key = "f"
 status = "power.powerplants"
 
 [[favorite]]
 action = "v_toggle_landing_system"
+tab = "flight"
 label = { de = "Fahrwerk", en = "Landing gear" }
 key = "g"
 status = "gear"
 
 [[favorite]]
 action = "v_vtol_toggle"
+tab = "flight"
 label = "VTOL"
 key = "v"
 status = "vtol"
 
 [[favorite]]
 action = "v_master_mode_set_nav"
+tab = "flight"
 label = { de = "NAV-Modus", en = "NAV mode" }
 key = "1"
 status = "master_mode:NAVIGATION"
 
 [[favorite]]
 action = "v_master_mode_set_scm"
+tab = "flight"
 label = { de = "SCM-Modus", en = "SCM mode" }
 key = "2"
 status = "master_mode:SCM"
@@ -56,6 +62,7 @@ status = "quantum"
 
 [[favorite]]
 action = "v_ifcs_vector_decoupling_toggle"
+tab = "flight"
 label = "Coupled / Decoupled"
 key = "c"
 status = "ifcs.coupled"
@@ -122,4 +129,5 @@ key = "n"
 
 [[favorite]]
 action = "v_ifcs_reset_gmeter_max"
+tab = "flight"
 label = { de = "G-Spitze zurücksetzen", en = "Reset peak G" }

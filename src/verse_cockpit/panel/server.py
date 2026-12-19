@@ -92,6 +92,7 @@ def load_favorites(path: Path) -> list[dict]:
             "key": str(fav.get("key", "")).lower(),
             "status": fav.get("status", ""),
             "hold_ms": int(fav.get("hold_ms", 0)),
+            "tab": str(fav.get("tab", "")),  # optional: zusätzlich in diesem Tab anzeigen (z. B. "flight")
         })
     return favs
 
