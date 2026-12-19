@@ -1,128 +1,197 @@
 # sc-api-explorer
 
-Inoffizielle Werkzeuge für die lokale **Star Citizen Telemetry API** (SDK 5.0.4, Schema `sc.game.telemetry.v1`).
-Nicht von Cloud Imperium Games / RSI. Nur für den eigenen, nicht-kommerziellen Gebrauch (Star Citizen Developer Terms).
+Unofficial tools for the local **Star Citizen telemetry API** (`GameTelemetryService`, SDK `sc-5.0.4`, schema
+`sc.game.telemetry.v1`, game version Alpha 5.0.0).
 
-- **Cockpit-Panel:** Webseite für MacBook oder Handy im Heimnetz mit Live-Status (Schiff, Quantum, Warnpanel, Pilot, Kontrakt) und Buttons/Tasten für Spielaktionen
-- **Session-Logger:** protokolliert Kontostand, verfolgte Kontrakte (mit geschätztem Ertrag), Orte, Quantum-Sprünge, Tode und CrimeStat
-- **Performance-Logger:** zeichnet FPS, Frametimes, Ping und Server-FPS auf und vergleicht Läufe per Label (z. B. Proton-Versionen)
-- Hilfswerkzeuge: `check`, `actions`, `trigger`, `record` sowie ein **Mock-Server** zum Testen ohne Spiel
+> **This project is unofficial and independent. It is neither endorsed nor supported by Roberts Space Industries or
+> Cloud Imperium Games.** Star Citizen is a trademark of Cloud Imperium Games. Free and non-commercial.
 
-Doku: [docs/api-overview.md](docs/api-overview.md) · [docs/use-cases.md](docs/use-cases.md)
+[Deutsche Version](README.de.md)
 
-## Einrichtung
+## What it does
+
+- **Cockpit panel:** a web page for a phone, tablet or second computer on your home network. It shows live ship,
+  quantum, warning-panel, pilot and contract status, and has buttons and hotkeys that trigger game actions.
+  The interface is in English and German.
+- **Session logger:** records your balance, the tracked contract (with an estimated reward), locations, quantum jumps,
+  deaths and CrimeStat. A statistics page in the panel shows the results.
+- **Performance logger:** records FPS, frame times, ping and server FPS. You give each run a label (for example a
+  Proton version or a graphics setting) and compare runs.
+- Helpers: `check`, `actions`, `trigger`, `record`, and a **mock server** for testing without the game.
+
+**Status:** a hobby project. It has been used with the real game on Linux (Proton). Windows and macOS hosts are
+untested. The schema can change with every game patch, which can break the tools until the files in `proto/` are
+updated.
+
+## Requirements
+
+- Python 3.12 or later
+- Star Citizen with the telemetry service turned on (see below)
+- For the panel: a browser on a device in the same network
+
+## Setup
+
+Linux / macOS:
 
 ```bash
-cd ~/projekte/sc-api-explorer
+git clone <repository-url> sc-api-explorer
+cd sc-api-explorer
 python3 -m venv .venv
 .venv/bin/pip install grpcio-tools -e .
 scripts/gen_proto.sh
-cp .env.example .env      # dann SC_TELEMETRY_PASSPHRASE in .env eintragen
+cp .env.example .env      # then put your passphrase into .env
 ```
 
-Im Spiel unter **Options → Comms, FOIP, VR & Head Tracking**:
-- **Game Telemetry** = Yes
-- **Game Telemetry Actions** = Yes (für Panel-Buttons)
-- **Game Telemetry Debug Info** = Yes (für den Performance-Logger)
-- **Game Telemetry Passphrase** anklicken → in `.env` eintragen
-- **Local Services Access** auf *Local Only* lassen (das Panel läuft auf demselben PC)
+Windows (PowerShell, untested):
 
-Danach in den Pilotensitz und prüfen:
+```powershell
+git clone <repository-url> sc-api-explorer
+cd sc-api-explorer
+py -m venv .venv
+.venv\Scripts\pip install grpcio-tools -e .
+mkdir src\sc_explorer\gen
+.venv\Scripts\python -m grpc_tools.protoc -I proto --python_out=src/sc_explorer/gen --pyi_out=src/sc_explorer/gen --grpc_python_out=src/sc_explorer/gen proto/sc/game/telemetry/v1/api.proto proto/sc/game/telemetry/v1/types.proto
+copy .env.example .env
+```
+
+On Windows, use `.venv\Scripts\sc-explorer` wherever this README says `.venv/bin/sc-explorer`.
+
+In the game, open **Options → Comms, FOIP, VR & Head Tracking** and scroll to the end:
+
+- **Game Telemetry** = Yes
+- **Game Telemetry Actions** = Yes (needed for the panel buttons)
+- **Game Telemetry Debug Info** = Yes (needed for the performance logger)
+- Click **Game Telemetry Passphrase** and paste the passphrase into `.env` as `SC_TELEMETRY_PASSPHRASE`.
+  The game generates this passphrase. It is **not** your RSI account password.
+- Leave **Local Services Access** at *Local Only*. The tools run on the same computer as the game.
+
+Then sit in a pilot seat and check the connection:
 
 ```bash
 .venv/bin/sc-explorer check
 ```
 
-## Cockpit-Panel
+## Cockpit panel
 
 ```bash
 .venv/bin/sc-explorer panel
 ```
 
-Der Befehl gibt die Adresse aus, z. B. `http://192.168.123.21:8080/`.
+The command prints the address, for example `http://192.168.1.20:8080/`. Open it on your phone or second computer.
 
-**Gerät koppeln (einmal pro Gerät bzw. Browser):** Die Adresse öffnen und auf **PIN anfordern** klicken. Die 6-stellige PIN
-erscheint im Terminal des Panels; auf dem Gerät eingeben. Die PIN gilt 5 Minuten, nur für das anfordernde Gerät und verfällt
-nach 5 Fehlversuchen. Danach merkt sich der Browser die Freigabe ein Jahr lang per Cookie.
-Alternativ koppelt die einmalig ausgegebene URL `…/?token=…` direkt.
+**Pairing a device (once per device or browser):** Open the address and click **Request PIN**. The 6-digit PIN appears
+in the terminal where the panel runs; type it on the device. A PIN is valid for 5 minutes, only for the device that
+requested it, and is discarded after 5 wrong attempts. The browser then keeps the pairing for one year in a cookie.
+The URL `…/?token=…` printed at start-up pairs a device directly.
 
-Hinweis: Eine mit Safari „Zum Dock hinzufügen“ erstellte Web-App hat eigene Cookies und muss einmal separat gekoppelt werden.
+A web app added to the home screen or Dock (Safari) has its own cookies and must be paired separately.
 
-**Alle Geräte abmelden:** `rm ~/.local/state/sc-explorer/panel-token` und das Panel neu starten (neues Token → alle Cookies ungültig).
+**Unpair all devices:** delete `~/.local/state/sc-explorer/panel-token` and restart the panel. A new token makes all
+existing cookies invalid.
 
-**Firewall (einmalig, braucht sudo):** Port 8080 nur für das Heimnetz freigeben (Zone `public`, Interface `enp74s0`):
+**Firewall:** allow the panel port (default 8080) from your home network only. Example for firewalld, with
+`192.168.1.0/24` as your network:
 
 ```bash
 sudo firewall-cmd --permanent --zone=public \
-  --add-rich-rule='rule family="ipv4" source address="192.168.123.0/24" port port="8080" protocol="tcp" accept'
+  --add-rich-rule='rule family="ipv4" source address="192.168.1.0/24" port port="8080" protocol="tcp" accept'
 sudo firewall-cmd --reload
 ```
 
-**Favoriten und Tasten** stehen in `config/panel.toml`. Die echten Aktionsnamen liefert nur das laufende Spiel:
-`sc-explorer actions` ausgeben lassen bzw. im Panel unter „Alle Aktionen“ nachsehen und dann eintragen.
-Die mitgelieferten Favoriten sind gegen die Aktionsliste von SC Alpha 5.0.0 geprüft. Selbstzerstörung,
-Schleudersitz, Notausstieg und „Energie aus“ fragen vor dem Auslösen nach.
-Tasten wirken nur, solange das Panel-Fenster auf dem Mac den Fokus hat.
-Beschriftungen können zweisprachig sein: `label = { de = "Fahrwerk", en = "Landing gear" }`; ein einfacher Text gilt für beide Sprachen.
+On Windows, allow Python through the firewall for private networks only.
 
-**Sprache:** Die Oberfläche gibt es auf Deutsch und Englisch. Ohne eigene Wahl gilt die Browsersprache (Deutsch bei `de*`, sonst
-Englisch); der Umschalter **DE | EN** oben rechts überschreibt das und wird im Browser gespeichert. Namen aus dem Spiel (Orte,
-Kontrakte, Schiffe) erscheinen so, wie das Spiel sie liefert. Weitere Sprachen: Block in
-`src/sc_explorer/panel/static/i18n.js` kopieren und in `LANGS` eintragen.
+**Favorites and hotkeys** are in `config/panel.toml`. Only the running game knows the real action names: list them
+with `sc-explorer actions` or look under "All actions" in the panel. The included favorites were checked against the
+action list of Alpha 5.0.0. Self-destruct, eject, emergency exit and "all power off" ask for confirmation.
+Hotkeys work only while the panel window has focus.
+Labels can be given per language: `label = { de = "Fahrwerk", en = "Landing gear" }`. A plain string is used for
+both languages.
 
-Sicherheit: Die Verbindung Browser → Panel ist unverschlüsseltes HTTP; der Cookie wäre im Netz mitlesbar. Nur im eigenen
-Heimnetz verwenden. Die Spiel-Passphrase verlässt den PC nie.
+**Language:** if you don't choose a language, the panel follows the browser language (German for `de*`, otherwise
+English). The **DE | EN** switch at the top right overrides it and is stored in the browser. Names from the game
+(locations, contracts, ships) appear as the game sends them. To add a language, copy a block in
+`src/sc_explorer/panel/static/i18n.js` and add it to `LANGS`.
 
-## Session-Logger
+**Security:** the connection from the browser to the panel is unencrypted HTTP, so the pairing cookie could be read
+on the network. Use the panel only on a home network you trust. The game passphrase never leaves the computer that
+runs the game.
 
-Läuft im Panel mit (oder ohne Panel mit `sc-explorer session record`):
+## Session logger and statistics
+
+The logger runs inside the panel (or on its own with `sc-explorer session record`):
 
 ```bash
 .venv/bin/sc-explorer panel --log
-.venv/bin/sc-explorer session list              # alle Sitzungen: Dauer, Bilanz, aUEC/h, Kontrakte, Tode
-.venv/bin/sc-explorer session report [ID]       # Auswertung (Default: letzte Sitzung)
-.venv/bin/sc-explorer session contracts         # Kontrakte über alle Sitzungen nach Titel/Auftraggeber
-.venv/bin/sc-explorer session timeline [ID]     # Zeitleiste
+.venv/bin/sc-explorer session list              # all sessions: duration, net, aUEC/h, contracts, deaths
+.venv/bin/sc-explorer session report [ID]       # summary (default: last session)
+.venv/bin/sc-explorer session contracts         # contracts across all sessions by title and contractor
+.venv/bin/sc-explorer session timeline [ID]     # timeline
 ```
 
-**Im Browser:** Im Panel oben rechts auf **Statistik →** klicken (`/stats`). Die Seite zeigt Kennzahlen,
-den Kontostand-Verlauf, aUEC/h je Sitzung, die Zeit nach Ort, Kontraktarten und eine Zeitleiste. Die laufende Sitzung
-aktualisiert sich alle 30 s. Die Seite funktioniert auch ohne `--log`; sie zeigt dann die bisher aufgezeichneten Sitzungen.
+**In the browser:** click **Statistics →** at the top right of the panel (`/stats`). The page shows key figures,
+balance over time, aUEC per hour by session, time by location, contract types and a timeline. The current session
+refreshes every 30 s. The page also works without `--log` and then shows the sessions recorded so far.
 
-Die Daten liegen in `data/sessions.sqlite`. Gespeichert wird nur bei Änderungen, der Spielername nie. Eine Sitzung
-entspricht einem Lauf von Panel bzw. Logger.
+Command-line output is in German.
 
-Grenzen, weil die API nur den *verfolgten* Kontrakt zeigt und weder Abschluss noch Belohnung meldet:
-- Nicht verfolgte Kontrakte erscheinen nicht.
-- **Ergebnis** „vermutlich abgeschlossen“ heißt: Alle Ziele waren erledigt, oder der Kontostand stieg kurz nach dem
-  Ende. Sonst lautet es „beendet, unklar“ (abgebrochen, abgelaufen oder nur nicht mehr verfolgt).
-- **Ertrag** = Kontostand-Anstiege von 10 s vor bis 60 s nach dem Kontraktende. Ein Verkauf in diesem Fenster wird
-  mitgezählt. Wechselst du direkt auf einen anderen Kontrakt, zählt eine Einnahme kurz danach zum vorherigen.
+Limits, because the API shows only the *tracked* contract and reports neither completion nor reward:
 
-## Performance-Logger
+- Contracts you do not track are not recorded.
+- **Outcome** "probably completed" means: all objectives were done, or the balance rose shortly after the contract
+  ended. Otherwise it is "ended, unclear" (abandoned, expired or no longer tracked).
+- **Reward** = balance increases from 10 s before to 60 s after the contract ended. A sale in that window counts
+  too. If you switch straight to another contract, income shortly afterwards counts for the previous one.
+
+## Performance logger
 
 ```bash
-.venv/bin/sc-explorer perf record --label "proton-9.0 standard"            # Strg+C beendet
-.venv/bin/sc-explorer perf record --label "proton-ge-10 dxvk-async" --minutes 20 --note "Area18"
+.venv/bin/sc-explorer perf record --label "proton-9.0 default"         # Ctrl+C stops
+.venv/bin/sc-explorer perf record --label "dlss-quality" --minutes 20 --note "Area18"
 .venv/bin/sc-explorer perf sessions
-.venv/bin/sc-explorer perf report                      # Vergleich pro Label
-.venv/bin/sc-explorer perf report --by-location        # zusätzlich pro Ort
+.venv/bin/sc-explorer perf report                      # compare by label
+.venv/bin/sc-explorer perf report --by-location        # also by location
 ```
 
-Die Daten liegen in `data/perf.sqlite`. Jedes Sample ist ein ~1-s-Mittelwert des Spiels; P1/P5 sind Perzentile dieser
-Sekundenmittel, keine echten „1 % lows“. Für faire Vergleiche am selben Ort und in ähnlicher Situation messen.
+Each sample is the game's own average over about one second. P1/P5 are percentiles of these one-second averages,
+not true "1 % lows". For fair comparisons, measure at the same place in a similar situation.
 
-## Testen ohne Spiel
+## Testing without the game
 
 ```bash
 SC_TELEMETRY_PASSPHRASE=test SC_TELEMETRY_ADDR=127.0.0.1:29420 .venv/bin/sc-explorer mock &
 SC_TELEMETRY_PASSPHRASE=test SC_TELEMETRY_ADDR=127.0.0.1:29420 .venv/bin/sc-explorer panel
 ```
 
-`sc-explorer record datei.jsonl` schneidet echte Frames mit; `sc-explorer mock --replay datei.jsonl` spielt sie ab.
-Mitschnitte enthalten Spielername, Ort und UEC und bleiben lokal (`data/` ist in `.gitignore`).
+`sc-explorer record file.jsonl` records real frames; `sc-explorer mock --replay file.jsonl` plays them back.
 
-## Lizenzgrenzen (Kurzfassung)
+## Data and privacy
 
-Aktionen werden nur auf Klick bzw. Tastendruck des Spielers gesendet; Telemetrie aktualisiert nur die Anzeige und löst
-nie selbst eine Aktion aus. Keine Weitergabe von Telemetrie an Dritte. Details: `docs/api-overview.md`.
+- All data stays on your computer and the devices you pair with the panel. Nothing is sent to the author or any
+  other server, and telemetry is never combined across players.
+- The panel sends live telemetry (ship, location, balance, contract, vitals, and the player name for display) to
+  paired browsers on your network. The browser stores only the pairing cookie and the language choice.
+- `data/sessions.sqlite` (session logger) stores balance changes, tracked contracts, locations, quantum jumps, deaths,
+  downs and CrimeStat with time stamps. It never stores the player name.
+- `data/perf.sqlite` (performance logger) stores performance values, labels, notes, location and shard name.
+- Recordings from `sc-explorer record` contain complete frames, including player name, location and balance.
+- Data is kept until you delete it. To delete everything, remove the `data/` folder and
+  `~/.local/state/sc-explorer/`. `data/` and `.env` are excluded from git.
+
+## Game actions
+
+The tools use only the interface and commands documented in the Star Citizen SDK. An action is sent only when you
+click a button or press a hotkey. Telemetry only updates the display and never triggers an action. There is no
+automation, macro or bot function.
+
+## Support and contact
+
+Questions, bugs and privacy requests: please open an issue in this repository. Do not post your passphrase, panel
+token or recordings in issues.
+
+## Licence
+
+- `proto/`: unmodified copy of the SDK schema files, under the *Star Citizen Developer Terms and Licence*
+  (see [proto/LICENSE](proto/LICENSE)). Use them only for Star Citizen.
+- Everything else: see [LICENSE](LICENSE).
+
+The documents in `docs/` are German notes from exploring the API while building the tools.

@@ -1,7 +1,8 @@
 [project]
 name = "sc-api-explorer"
 version = "0.1.0"
-description = "Inoffizielle Werkzeuge für die lokale Star Citizen Telemetry API (Cockpit-Panel, Performance-Logger)"
+description = "Unofficial tools for the local Star Citizen telemetry API (cockpit panel, session and performance logger). Not affiliated with RSI or Cloud Imperium Games."
+readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
     "grpcio>=1.70",
