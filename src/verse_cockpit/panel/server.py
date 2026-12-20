@@ -272,7 +272,7 @@ class Panel:
             status, message, code = status_name(resp.status), resp.message, ""
         except grpc.aio.AioRpcError as err:
             status, message, code = "error", describe_rpc_error(err), err.code().name
-        print(f"[panel] {peer}: {action}{f' (hold {hold_ms} ms)' if hold_ms else ''} → {status} {message}".rstrip())
+        print(f"[panel] {time.strftime('%H:%M:%S')} {peer}: {action}{f' (hold {hold_ms} ms)' if hold_ms else ''} → {status} {message}".rstrip())
         # message: Text des Spiels (unübersetzt) bzw. deutscher Fehlertext; code: für die Übersetzung im Browser
         return {"type": "result", "action": action, "status": status, "message": message, "code": code}
 

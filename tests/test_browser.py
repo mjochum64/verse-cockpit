@@ -206,7 +206,7 @@ def test_alarms_fire_once_and_rearm(page_run):
               actor: { state: { crime_stat: 0, location: { armistice_zone: true } },
                        vitals: { hunger: { current: 80, max: 100 }, thirst: { current: 80, max: 100 } } },
               vehicle: { state: { name: "Test", flight: { instruments: { hydrogen_fuel: 0.9, quantum_fuel: 0.9 } },
-                annunciators: { shld: "ANNUNCIATOR_STATE_NOMINAL", misl: "ANNUNCIATOR_STATE_NOMINAL" },
+                annunciators: { shld: "ANNUNCIATOR_STATE_NOMINAL", misl: "ANNUNCIATOR_STATE_NOMINAL", thr: "ANNUNCIATOR_STATE_NOMINAL" },
                 power: { shield_generators: true }, shields: { level: 0.9 },
                 quantum_travel: { state: "QUANTUM_TRAVEL_STATE_IDLE" } } } };
             const steps = [];
@@ -224,12 +224,17 @@ def test_alarms_fire_once_and_rearm(page_run):
             step("shields spool up", (x) => { V.annunciators.shld = "ANNUNCIATOR_STATE_NOMINAL"; V.shields.level = 0.05; });
             step("missile", (x) => { V.annunciators.misl = "ANNUNCIATOR_STATE_MAJOR_FLASHING"; });
             step("missile still", (x) => {});
+            step("qt short jump", (x) => { V.quantum_travel = { state: "QUANTUM_TRAVEL_STATE_TRAVELING", eta_seconds: 0.7 }; });
+            step("qt idle", (x) => { V.quantum_travel = { state: "QUANTUM_TRAVEL_STATE_IDLE" }; });
             step("qt far", (x) => { V.quantum_travel = { state: "QUANTUM_TRAVEL_STATE_TRAVELING", eta_seconds: 30 }; });
             step("qt near", (x) => { V.quantum_travel.eta_seconds = 9.4; });
             step("qt nearer", (x) => { V.quantum_travel.eta_seconds = 5; });
             step("contract", (x) => { A.state.tracked_contract = { details: { contract_id: "c1", title: "Job",
                                         ends_at_unix_ms: Date.now() + 4 * 60000 } }; });
             step("contract again", (x) => {});
+            // Triebwerke aus: Das Spiel meldet Wasserstoff 0 – kein Alarm (Testflug 2026-12-20)
+            step("thrusters off", (x) => { V.annunciators.thr = "ANNUNCIATOR_STATE_OFF"; V.flight.instruments.hydrogen_fuel = 0; });
+            step("thrusters on", (x) => { V.annunciators.thr = "ANNUNCIATOR_STATE_NOMINAL"; V.flight.instruments.hydrogen_fuel = 0.9; });
             step("hydrogen", (x) => { V.flight.instruments.hydrogen_fuel = 0.15; });
             alarmCfg.thirst = 0;
             step("thirst disabled", (x) => { A.vitals.thirst.current = 5; });
@@ -244,9 +249,9 @@ def test_alarms_fire_once_and_rearm(page_run):
             "crime + armistice": ["CrimeStat gestiegen auf 1", "Armistice-Zone verlassen"],
             "shields low": ["Schilde bei 20 %"], "shields recover": [], "shields off": [], "shields spool up": [],
             "missile": ["Raketenwarnung!"], "missile still": [],
-            "qt far": [], "qt near": ["Quantum-Ankunft in 9 Sekunden"], "qt nearer": [],
+            "qt short jump": [], "qt idle": [], "qt far": [], "qt near": ["Quantum-Ankunft in 9 Sekunden"], "qt nearer": [],
             "contract": ["Kontrakt läuft in 4 Minuten ab: Job"], "contract again": [],
-            "hydrogen": ["Wasserstoff bei 15 %"], "thirst disabled": [],
+            "thrusters off": [], "thrusters on": [], "hydrogen": ["Wasserstoff bei 15 %"], "thirst disabled": [],
         }, got
         assert r["banner"] == {"text": "Wasserstoff bei 15 %", "cls": "warn", "hidden": False}
         assert "Raketenwarnung!" in r["log"]
@@ -264,4 +269,34 @@ def test_alarm_button_cycles_and_is_remembered(page_run):
         })()""")
         assert r["seen"] == [["🔔 Ton", "Alarme: Ton", "sound"], ["🔔 Sprache", "Alarme: Sprache", "voice"], ["🔕 aus", "Alarme: aus", "off"]]
         assert r["said"] == ["Alarme mit Sprachausgabe aktiv"]
+    page_run(scenario)
+
+
+def test_status_from_real_game_behaviour(page_run):
+    """Verhalten aus dem Testflug vom 2026-12-20: THR vor power.engines, Standby nach dem Einsteigen, Spool im IDLE."""
+    async def scenario(p: Page):
+        r = await p.js("""(() => {
+            const A = (x) => "ANNUNCIATOR_STATE_" + x;
+            const fr = (power, ann, extra = {}) => ({ vehicle: { state: Object.assign({ name: "T", power, annunciators: ann }, extra) } });
+            const boarded = fr({ powerplants: true, coolers: true }, { pwr: A("NOMINAL"), thr: A("OFF") },
+                               { flight: { instruments: { hydrogen_fuel: 0 } } });
+            const thrOnly = fr({ powerplants: true }, { pwr: A("NOMINAL"), thr: A("NOMINAL") });   // engines noch false
+            const dark = fr({}, { pwr: A("OFF"), thr: A("OFF") });
+            const q = (state, spool, cal) => ({ state: "QUANTUM_TRAVEL_STATE_" + state, spool_ratio: spool, calibration_ratio: cal });
+            return {
+              ready: [statusOf("flight_ready", dark), statusOf("flight_ready", boarded), statusOf("flight_ready", thrOnly)],
+              engines: [statusOf("power.engines", boarded), statusOf("power.engines", thrOnly)],
+              h2: [hydrogen(boarded.vehicle.state), hydrogen({ annunciators: { thr: A("NOMINAL") }, flight: { instruments: { hydrogen_fuel: 0.5 } } })],
+              radar: [radarAlt({ radar_altitude: 3.4028234663852886e38 }), radarAlt({ radar_altitude: 12.5 })],
+              spool: [qtSpooling(q("IDLE", 0, 0)), qtSpooling(q("IDLE", 0.4, 0)), qtSpooling(q("ALIGNING", 1, 1)), qtSpooling(q("TRAVELING", 1, 1))],
+              toggle: (() => { frame = thrOnly; live.add("v_power_set_thrusters_off");
+                               return resolveFav({ action: "v_power_toggle_thrusters", status: "power.engines" }).action; })(),
+            };
+        })()""")
+        assert r["ready"] == [["aus", "off"], ["Standby", "mid"], ["bereit", "on"]]
+        assert r["engines"] == [["aus", "off"], ["an", "on"]]
+        assert r["h2"] == [None, 0.5]
+        assert r["spool"] == [False, True, True, False]
+        assert r["radar"] == [None, 12.5]  # im All: keine Radarhöhe statt 3,4·10³⁸ m (undefined → None)
+        assert r["toggle"] == "v_power_set_thrusters_off"  # THR an → Ausschalten, auch wenn power.engines noch false ist
     page_run(scenario)

@@ -25,5 +25,20 @@ def frame_to_dict(msg) -> dict:
     )
 
 
+FLOAT_MAX = 3.4028234663852886e38
+
+
+def _clamp_floats(o):
+    """Der größte float32-Wert (z. B. Radarhöhe im All) steht als 3.4028235e+38 im JSON und liegt damit knapp über
+    dem Bereich, den ParseDict annimmt. Solche Werte auf den Maximalwert begrenzen."""
+    if isinstance(o, dict):
+        return {k: _clamp_floats(v) for k, v in o.items()}
+    if isinstance(o, list):
+        return [_clamp_floats(v) for v in o]
+    if isinstance(o, float) and abs(o) > FLOAT_MAX:
+        return FLOAT_MAX if o > 0 else -FLOAT_MAX
+    return o
+
+
 def dict_to_frame(d: dict) -> "api_pb2.TelemetryStreamResponse":
-    return json_format.ParseDict(d, api_pb2.TelemetryStreamResponse(), ignore_unknown_fields=True)
+    return json_format.ParseDict(_clamp_floats(d), api_pb2.TelemetryStreamResponse(), ignore_unknown_fields=True)
