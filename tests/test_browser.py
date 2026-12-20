@@ -75,7 +75,8 @@ def page_run(stack):
     chrome = subprocess.Popen([BROWSER, *sandbox, "--headless=new", "--disable-gpu", "--no-first-run", "--lang=de-DE",
                                f"--remote-debugging-port={port}", f"--user-data-dir={profile}",
                                "--window-size=1440,1080", "about:blank"],
-                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                              env={**os.environ, "LANG": "de_DE.UTF-8", "LANGUAGE": "de"})  # Linux-Chrome ignoriert --lang
 
     def run(scenario):
         async def go():
