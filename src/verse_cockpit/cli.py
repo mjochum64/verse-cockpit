@@ -8,7 +8,12 @@ from pathlib import Path
 import grpc
 
 from . import config
-from .client import AuthError, TelemetryClient, describe_rpc_error, status_name
+try:
+    from .client import AuthError, TelemetryClient, describe_rpc_error, status_name
+    STUBS_ERROR: ImportError | None = None
+except ImportError as _err:  # Stubs fehlen: erst in main() melden, damit Übersicht und Hilfe trotzdem gehen
+    STUBS_ERROR = _err
+    AuthError = type("AuthError", (Exception,), {})
 
 DEFAULT_DB = config.PROJECT_ROOT / "data" / "perf.sqlite"
 DEFAULT_FAVORITES = config.PROJECT_ROOT / "config" / "panel.toml"
@@ -167,7 +172,7 @@ async def cmd_mock(args) -> int:
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="verse-cockpit", description=__doc__)
     p.add_argument("--addr", help="Adresse des Telemetrie-Service (Default: SC_TELEMETRY_ADDR bzw. 127.0.0.1:2942)")
-    sub = p.add_subparsers(dest="cmd", required=True)
+    sub = p.add_subparsers(dest="cmd")  # ohne Befehl: Übersicht statt argparse-Fehler (siehe overview)
 
     sub.add_parser("check", help="Verbindung zum Spiel testen").set_defaults(func=cmd_check)
     sub.add_parser("actions", help="auslösbare Aktionen auflisten").set_defaults(func=cmd_actions)
@@ -234,11 +239,39 @@ def build_parser() -> argparse.ArgumentParser:
     return p
 
 
+def overview() -> str:
+    """Kurzanleitung, wenn verse-cockpit ohne Befehl aufgerufen wird; mit Hinweisen auf fehlende Einrichtung."""
+    exe = r".venv\Scripts\verse-cockpit" if sys.platform == "win32" else ".venv/bin/verse-cockpit"
+    py = r".venv\Scripts\python scripts\gen_proto.py" if sys.platform == "win32" else ".venv/bin/python scripts/gen_proto.py"
+    lines = ["Verse Cockpit – bitte einen Befehl angeben, zum Beispiel:", "",
+             f"  {exe} check          Verbindung zum laufenden Spiel testen",
+             f"  {exe} panel --log    Cockpit-Panel starten (mit Session-Logger)",
+             f"  {exe} session list   aufgezeichnete Sitzungen anzeigen",
+             f"  {exe} -h             alle Befehle", ""]
+    todo = []
+    if STUBS_ERROR is not None:
+        todo.append(f"Stubs erzeugen:  {py}")
+    if not config.passphrase():
+        todo.append("Passphrase eintragen: .env.example nach .env kopieren und dort SC_TELEMETRY_PASSPHRASE setzen "
+                    "(steht im Spiel unter Options › Comms, FOIP, VR & Head Tracking)")
+    if todo:
+        lines += ["Noch zu erledigen:"] + [f"  - {x}" for x in todo] + [""]
+    lines.append("Anleitung: README.md (bzw. README.de.md)")
+    return "\n".join(lines)
+
+
 def main() -> None:
     for stream in (sys.stdout, sys.stderr):
         if not stream.isatty():  # Windows: umgeleitete Ausgabe wäre sonst cp1252 und bricht z. B. bei „→“ ab
             stream.reconfigure(encoding="utf-8", errors="replace")
     args = build_parser().parse_args()
+    if args.cmd is None:
+        print(overview())
+        sys.exit(1)
+    if STUBS_ERROR is not None:
+        py = r".venv\Scripts\python scripts\gen_proto.py" if sys.platform == "win32" else ".venv/bin/python scripts/gen_proto.py"
+        print(f"FEHLER: Die Python-Stubs fehlen. Einmalig ausführen:  {py}")
+        sys.exit(1)
     sys.stdout.reconfigure(line_buffering=True)  # Server-Logs sofort sichtbar, auch bei Umleitung
     try:
         result = args.func(args)
