@@ -97,6 +97,7 @@
   }
 
   /* ---------- Flug-Tab ---------- */
+  .fl-context { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin: -4px 0 2px; }
   .flight { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 12px; padding: 12px; }
   @media (max-width: 820px) { .flight { grid-template-columns: minmax(0, 1fr); } }
   #sizeinfo { position: fixed; right: 8px; bottom: 8px; z-index: 9; background: #000c; color: var(--warn); border: 1px solid var(--warn);
@@ -145,9 +146,8 @@
 <nav id="rail" role="tablist" aria-orientation="vertical">
   <button class="tab" role="tab" data-tab="overview" data-i18n="tab.overview"></button>
   <button class="tab" role="tab" data-tab="flight" data-i18n="tab.flight"></button>
-  <button class="tab" role="tab" data-tab="quantum" data-i18n="tab.quantum"></button>
   <button class="tab" role="tab" data-tab="systems" data-i18n="tab.systems"></button>
-  <button class="tab" role="tab" data-tab="pilot" data-i18n="tab.pilot"></button>
+  <button class="tab" role="tab" data-tab="onfoot" data-i18n="tab.onfoot"></button>
 </nav>
 <div id="views">
 <main id="view-overview" class="view" role="tabpanel">
@@ -179,16 +179,6 @@
     <div class="favs big" data-favs="flight"></div>
   </section>
 </div>
-<div id="view-quantum" class="view flight" role="tabpanel" hidden>
-  <section class="card">
-    <h2><span data-i18n="card.quantum"></span><span id="qt-name" class="muted"></span></h2>
-    <div id="qt-body"></div>
-  </section>
-  <section class="card">
-    <h2 data-i18n="tab.controls"></h2>
-    <div class="favs big" data-favs="quantum"></div>
-  </section>
-</div>
 <div id="view-systems" class="view flight" role="tabpanel" hidden>
   <section class="card">
     <h2><span data-i18n="card.ship"></span><span id="sy-name" class="muted"></span></h2>
@@ -199,14 +189,14 @@
     <div class="favs big" data-favs="systems"></div>
   </section>
 </div>
-<div id="view-pilot" class="view flight" role="tabpanel" hidden>
+<div id="view-onfoot" class="view flight" role="tabpanel" hidden>
   <section class="card">
     <h2><span data-i18n="card.pilot"></span><span id="pl-name" class="muted"></span></h2>
     <div id="pl-body"></div>
   </section>
   <section class="card">
     <h2 data-i18n="tab.controls"></h2>
-    <div class="favs big" data-favs="pilot"></div>
+    <div class="favs big" data-favs="onfoot"></div>
   </section>
 </div>
 </div>
@@ -542,10 +532,33 @@ function renderFlight(f) {
   const mm = mmRaw ? [(({ NAVIGATION: "NAV" })[mmName] || mmName) + (mmRaw.spooled ? "" : " …"), mmRaw.spooled ? "on" : "mid"] : null;
   const gear = statusOf("gear", f);
   const landed = v.flight?.state?.is_landed;
+  // Quantum gehört zum Flug: im NAV-Modus, beim Hochfahren und im Sprung ersetzt es die Zeile Fahrwerk/Gelandet/Coupled
+  const q = v.quantum_travel, qs = short(q?.state, "QUANTUM_TRAVEL_STATE_"), traveling = qs === "TRAVELING";
+  const spooling = qtSpooling(q), sp = Number(q?.spool_ratio) || 0;
+  const qtMode = !!q && (mmName === "NAVIGATION" || spooling || ["ALIGNING", "TRAVELING", "COOLDOWN"].includes(qs));
+  const big = traveling && q.eta_seconds !== undefined
+    ? [fmtDur(q.eta_seconds), "", t("q.eta")]
+    : [spd === null ? "–" : Math.round(fast ? spd / 1000 : spd).toLocaleString(LOCALE), fast ? "km/s" : "m/s", t("v.speed")];
+  const row3 = qtMode
+    ? `${tile(t("q.state"), esc(qs || "–"), traveling || qs === "ALIGNING" ? fmtDist(num(q.remaining_distance_m)).replace("–", "") : "", "word " + (traveling ? "on" : spooling ? "mid" : ""))}
+       ${tile(t("q.dest"), esc(q.destination?.display_name ?? "–"), "", "wrap", "w2")}`
+    : `${tile(t("v.gear"), esc(gear?.[0] ?? "–"), "", "word " + (gear?.[1] || ""))}
+       ${tile(t("v.landed"), landed ? t("yes") : t("no"), "", "word " + (landed ? "on" : ""))}
+       ${tile(t("fl.decoupled"), esc(statusOf("ifcs.coupled", f)?.[0] ?? "–"), "", "word " + (statusOf("ifcs.coupled", f)?.[1] || ""))}`;
+  const meters = spooling
+    ? `${bar(t("q.spool"), num(q.spool_ratio), null, false, true)}${bar(t("q.calib"), sp < 1 ? null : num(q.calibration_ratio), sp < 1 ? "–" : null, false, true)}`
+    : qtMode
+      ? `${bar(t("v.quantum_fuel"), num(ins.quantum_fuel))}${bar(t("v.hydrogen"), hydrogen(v))}`
+      : `${bar(t("v.hydrogen"), hydrogen(v))}${bar(t("v.boost") + (ins.boost?.critical ? t("v.critical") : ""), ins.boost ? num(ins.boost.reserves) : null)}`;
+  // eine Zeile Lage: wo bin ich, was ist das nächste Auftragsziel
+  const st = f.actor?.state, place = st?.location?.hierarchy?.map((x) => x.display_name || x.id).slice(-2).join(" › ");
+  const goal = st?.tracked_contract?.details?.current_objective?.text || st?.tracked_contract?.details?.title;
+  const context = [place, goal && t("fl.goal", { g: goal })].filter(Boolean).join("  ·  ");
   $("fl-body").innerHTML = `
+    <div class="fl-context muted">${esc(context || "\u00a0")}</div>
     <div class="fl-speed">
-      <div><span class="num">${spd === null ? "–" : Math.round(fast ? spd / 1000 : spd).toLocaleString(LOCALE)}</span><span class="unit">${fast ? "km/s" : "m/s"}</span></div>
-      <div class="muted">${esc(t("v.speed"))}</div>
+      <div><span class="num">${big[0]}</span><span class="unit">${big[1]}</span></div>
+      <div class="muted">${esc(big[2])}</div>
     </div>
     <div class="fl-tiles">
       ${tile(t("v.heading"), (hdg === null ? "–" : Math.round(hdg) + "°") + compass)}
@@ -554,48 +567,9 @@ function renderFlight(f) {
       ${tile(t("v.vsi"), vsiArrow + fix(vsi, 1), "m/s")}
       ${tile(t("fl.g"), fix(ins.g_meter?.current, 1), ins.g_meter ? `(${fix(ins.g_meter.max, 1)})` : "")}
       ${tile(t("v.master_mode"), esc(mm?.[0] ?? "–"), "", mm?.[1])}
-      ${tile(t("v.gear"), esc(gear?.[0] ?? "–"), "", "word " + (gear?.[1] || ""))}
-      ${tile(t("v.landed"), landed ? t("yes") : t("no"), "", "word " + (landed ? "on" : ""))}
-      ${tile(t("fl.decoupled"), esc(statusOf("ifcs.coupled", f)?.[0] ?? "–"), "", "word " + (statusOf("ifcs.coupled", f)?.[1] || ""))}
+      ${row3}
     </div>
-    <div class="meters">
-      ${bar(t("v.hydrogen"), hydrogen(v))}
-      ${bar(t("v.boost") + (ins.boost?.critical ? t("v.critical") : ""), ins.boost ? num(ins.boost.reserves) : null)}
-    </div>`;
-}
-
-// ---------- Quantum-Tab ----------
-function renderQuantum(f) {
-  const v = vs(f), box = $("qt-body");
-  $("qt-name").textContent = v ? v.name : "";
-  if (!v) { box.innerHTML = `<div class="fl-empty">${esc(t("empty.vehicle"))}</div>`; return; }
-  const q = v.quantum_travel, ins = v.flight?.instruments || {};
-  if (!q) { box.innerHTML = `<div class="fl-empty">${esc(t("q.none"))}</div>`; return; }
-  const qs = short(q.state, "QUANTUM_TRAVEL_STATE_"), spooling = qtSpooling(q);
-  const sp = Number(q.spool_ratio) || 0, cal = Number(q.calibration_ratio) || 0;
-  const cls = qs === "TRAVELING" ? "on" : spooling ? "mid" : "";
-  // große Zahl je nach Phase: Ankunftszeit im Sprung, beim Hochfahren erst Spool, dann Kalibrierung, sonst der Zustand
-  const phase = spooling && sp < 1 ? ["q.spool", sp] : spooling && cal < 1 ? ["q.calib", cal] : null;
-  const big = qs === "TRAVELING" && q.eta_seconds !== undefined ? fmtDur(q.eta_seconds)
-    : phase ? Math.round(phase[1] * 100) + "<span class=\"unit\">%</span>" : esc(qs || "–");
-  const bigLabel = qs === "TRAVELING" ? t("q.eta") : phase ? t(phase[0]) : t("q.state");
-  box.innerHTML = `
-    <div class="fl-speed">
-      <div><span class="num">${big}</span></div>
-      <div class="muted">${esc(bigLabel)}</div>
-    </div>
-    <div class="fl-tiles">
-      ${tile(t("q.state"), esc(qs || "–"), "", "word " + cls)}
-      ${tile(t("q.dist"), fmtDist(num(q.remaining_distance_m)), "", "")}
-      ${tile(t("v.speed"), ins.speed === undefined ? "–" : (ins.speed >= 10000 ? fix(ins.speed / 1000, 0) + " <small>km/s</small>" : fix(ins.speed, 0) + " <small>m/s</small>"), "", "word")}
-      ${tile(t("q.dest"), esc(q.destination?.display_name ?? "–"), "", "wrap", "w3")}
-    </div>
-    <div class="meters">
-      ${bar(t("q.spool"), spooling ? num(q.spool_ratio) : null, spooling ? null : "–", false, true)}
-      ${bar(t("q.calib"), spooling ? num(q.calibration_ratio) : null, spooling ? null : "–", false, true)}
-      ${bar(t("v.quantum_fuel"), num(ins.quantum_fuel))}
-      ${bar(t("v.hydrogen"), hydrogen(v))}
-    </div>`;
+    <div class="meters">${meters}</div>`;
 }
 
 // ---------- Systeme-Tab ----------
@@ -623,11 +597,11 @@ function renderSystems(f) {
 }
 
 // ---------- Pilot-Tab ----------
-function renderPilot(f) {
+function renderOnFoot(f) {
   const ac = f.actor, box = $("pl-body");
   $("pl-name").textContent = ac?.state?.player_name || "";
   if (!ac) { box.innerHTML = `<div class="fl-empty">${esc(t("empty.actor"))}</div>`; return; }
-  const st = ac.state || {}, loc = st.location, cs = Number(st.crime_stat || 0);
+  const st = ac.state || {}, loc = st.location, cs = Number(st.crime_stat || 0), vit = ac.vitals;
   const c = st.tracked_contract?.details;
   let contract;
   if (!st.tracked_contract) contract = `<div class="muted">${esc(t("empty.contract"))}</div>`;
@@ -636,7 +610,6 @@ function renderPilot(f) {
     const now = Number(f.header?.game_time_unix_ms || Date.now());
     const left = c.ends_at_unix_ms !== undefined ? (Number(c.ends_at_unix_ms) - now) / 1000 : null;
     contract = `<div class="fl-tiles">
-      ${tile(t("c.title"), esc(c.title), "", "wrap", "w3")}
       ${tile(t("c.objective"), esc(c.current_objective?.text ?? "–"), "", "wrap", "w3")}
       ${tile(t("c.progress"), `${c.objectives_completed ?? 0} / ${c.objectives_total ?? 0}`, "", "")}
       ${tile(t("c.expires"), left === null ? esc(t("c.nolimit")) : fmtDur(left), "", left !== null && left < 300 ? "mid" : "", "w2")}
@@ -648,14 +621,20 @@ function renderPilot(f) {
       ${tile(t("a.jurisdiction"), esc(loc?.jurisdiction?.display_name ?? "–") + (loc?.armistice_zone ? ' <small class="ok-t">Armistice</small>' : ""), "", "wrap", "w2")}
       ${tile(t("a.crimestat"), cs, "", cs ? "mid" : "")}
     </div>
-    <div class="fl-sub">${esc(t("card.contract"))}</div>
-    ${contract}`;
+    <div class="fl-sub">${esc(t("card.contract"))}${c?.title ? ` · <span style="text-transform:none;letter-spacing:0">${esc(c.title)}</span>` : ""}</div>
+    ${contract}
+    ${vit ? `<div class="meters">
+      ${bar(t("a.health"), gaugeRatio(vit.health))}${bar(t("a.oxygen"), gaugeRatio(vit.oxygen))}
+      ${bar(t("a.hunger"), gaugeRatio(vit.hunger))}${bar(t("a.thirst"), gaugeRatio(vit.thirst))}
+    </div>` : ""}`;
 }
 
 // ---------- Tabs ----------
-const RENDER = { flight: renderFlight, quantum: renderQuantum, systems: renderSystems, pilot: renderPilot };
-const TABS = ["overview", "flight", "quantum", "systems", "pilot"];
+const RENDER = { flight: renderFlight, systems: renderSystems, onfoot: renderOnFoot };
+const TABS = ["overview", "flight", "systems", "onfoot"];
+const TAB_ALIASES = { quantum: "flight", pilot: "onfoot" };  // frühere Tabs (bis 0.5.1): alte Links und gemerkte Tabs
 function showTab(id) {
+  id = TAB_ALIASES[id] || id;
   if (!TABS.includes(id)) id = "overview";
   for (const tab of TABS) $("view-" + tab).hidden = tab !== id;
   document.querySelectorAll("#rail .tab[data-tab]").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === id)));
@@ -776,6 +755,7 @@ function renderFrame() {
 let alarmCfg = {}, alarmState = {}, audioCtx = null, alarmTimer = null;
 const ALARM_MODES = ["off", "sound", "voice"];
 let alarmMode = ALARM_MODES.includes(localStorage.getItem("sc_alarm_mode")) ? localStorage.getItem("sc_alarm_mode") : "off";
+const gaugeRatio = (g) => (g && Number(g.max) > 0 ? Number(g.current) / Number(g.max) : null);
 const gaugePct = (g) => (g && Number(g.max) > 0 ? Number(g.current) / Number(g.max) * 100 : null);
 
 // Wert (in %) fällt unter limit → einmal melden; wieder scharf ab limit + rearm.

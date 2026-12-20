@@ -9,6 +9,11 @@ while the version is `0.x`, the project is in beta and anything may change.
 
 - Panel: the fullscreen switch moved from the bottom of the tab bar to the header, next to the alarm bell. The
   "Statistics" entry left the tab bar; it is still in the header.
+- Panel tabs are now **Overview**, **Flight**, **Systems** and **On foot**. The flight tab includes quantum travel
+  (state, destination, spool and calibration in NAV mode and while spooling, time to arrival during a jump) and a line
+  with your location and the next contract objective. **On foot** replaces **Pilot** and adds vitals. Old addresses
+  (`#quantum`, `#pilot`) and the tab names `quantum` and `pilot` in `config/panel.toml` still work.
+- Default favorites: ATC request and docking moved to the flight tab; VTOL and "reset peak G" are only in the overview.
 
 ## [0.5.1] – 2026-12-20
 

@@ -26,7 +26,7 @@ Unofficial tools for the local **Star Citizen telemetry API** (`GameTelemetrySer
 
 - **Cockpit panel:** a web page for a phone, tablet or second computer on your home network. It shows live ship,
   quantum, warning-panel, pilot and contract status, and has buttons and hotkeys that trigger game actions.
-  Tabs for flight, quantum, systems and pilot show large values next to the matching buttons, sized for a tablet.
+  Tabs for flight (with quantum), systems and on foot show large values next to the matching buttons, sized for a tablet.
   Alarms (banner, sound, voice) warn about hunger, thirst, quantum arrival, CrimeStat, shields, fuel, missiles and
   expiring contracts. The interface is in English and German.
 - **Session logger:** records your balance, contracts (with the real outcome from the game's `Game.log` and an
@@ -147,9 +147,13 @@ only after a tap, so tap the panel once after loading it. Thresholds are set und
 `config/panel.toml`; `0` turns a threshold alarm off. Shield alarms are skipped while shields are switched off.
 
 **Tabs:** the bar on the left (at the top on narrow screens) switches between **Overview** (everything on one
-page), **Flight**, **Quantum**, **Systems** and **Pilot**. Each tab shows large values next to its buttons. To choose
-which favorites appear in a tab, add `tab` to the favorite in `config/panel.toml`, for example `tab = "flight"` or
-`tab = ["flight", "quantum"]`; the overview always shows all of them. The chosen tab is stored in the browser and in
+page), **Flight**, **Systems** and **On foot**. Each tab shows large values next to its buttons. The flight tab
+also covers quantum travel: in NAV mode, while the quantum drive spools up and during a jump, it shows the quantum
+state, destination, spool and calibration, and the time to arrival. A line at the top shows where you are and the
+next objective of the tracked contract. **On foot** shows location, jurisdiction, CrimeStat, the contract and your
+vitals. To choose which favorites appear in a tab, add `tab` to the favorite in `config/panel.toml`, for example
+`tab = "flight"` or `tab = ["flight", "systems"]`; the overview always shows all of them. The tab names `quantum` and
+`pilot` from earlier versions still work and mean `flight` and `onfoot`. The chosen tab is stored in the browser and in
 the address, so `http://<address>:8080/#flight` opens the flight tab directly. Each device remembers its own tab.
 
 **Tablet tips (Android, Chrome):** tap the fullscreen icon in the header (next to the bell) to hide the address and status

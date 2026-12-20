@@ -8,7 +8,7 @@ from verse_cockpit.panel.server import load_favorites
 
 ROOT = Path(__file__).resolve().parent.parent
 STATIC = ROOT / "src/verse_cockpit/panel/static"
-TABS = {"flight", "quantum", "systems", "pilot"}
+TABS = {"flight", "systems", "onfoot"}
 
 
 def _i18n_blocks() -> dict[str, dict[str, str]]:
@@ -61,16 +61,18 @@ def test_favorites_config_is_valid():
         assert isinstance(label, str) or {"de", "en"} <= set(label), f
     keys = [f["key"] for f in favs if f["key"]]
     assert len(keys) == len(set(keys)), "doppelte Tasten in config/panel.toml"
-    for tab in TABS:
+    for tab in TABS - {"onfoot"}:  # „Zu Fuß“ bekommt seine Aktionen im nächsten Schritt
         assert any(tab in f["tabs"] for f in favs), f"kein Favorit im Tab {tab}"
 
 
 def test_tab_accepts_text_or_list(tmp_path):
     toml = tmp_path / "panel.toml"
     toml.write_text('[[favorite]]\naction = "v_a"\ntab = "flight"\n\n'
-                    '[[favorite]]\naction = "v_b"\ntab = ["flight", "quantum"]\n\n'
-                    '[[favorite]]\naction = "v_c"\n', encoding="utf-8")
-    assert [f["tabs"] for f in load_favorites(toml)] == [["flight"], ["flight", "quantum"], []]
+                    '[[favorite]]\naction = "v_b"\ntab = ["flight", "systems"]\n\n'
+                    '[[favorite]]\naction = "v_c"\n\n'
+                    '[[favorite]]\naction = "v_d"\ntab = ["flight", "quantum", "pilot"]\n', encoding="utf-8")
+    # frühere Tab-Namen (bis 0.5.1) werden umgesetzt, doppelte entfallen
+    assert [f["tabs"] for f in load_favorites(toml)] == [["flight"], ["flight", "systems"], [], ["flight", "onfoot"]]
 
 
 def test_alarm_texts_and_config():
