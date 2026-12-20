@@ -3,6 +3,15 @@
 All notable changes to this project are documented here. Versions follow [Semantic Versioning](https://semver.org/);
 while the version is `0.x`, the project is in beta and anything may change.
 
+## [Unreleased]
+
+### Changed
+
+- `verse-cockpit` without a command shows a short overview of the main commands and what is still missing in the
+  setup (stubs, passphrase) instead of an argparse error.
+- Missing stubs give a one-line hint with the command to run instead of a Python traceback; `-h` works without them.
+- README: installing from the release ZIP without git.
+
 ## [0.4.1] – 2026-12-20
 
 Windows fix and automated tests on Linux and Windows.
@@ -176,6 +185,7 @@ First public release (beta).
 - The panel uses plain HTTP; use it only on a home network you trust.
 - Command-line output is in German.
 
+[Unreleased]: https://github.com/mjochum64/verse-cockpit/compare/v0.4.1...HEAD
 [0.4.1]: https://github.com/mjochum64/verse-cockpit/releases/tag/v0.4.1
 [0.4.0]: https://github.com/mjochum64/verse-cockpit/releases/tag/v0.4.0
 [0.3.0]: https://github.com/mjochum64/verse-cockpit/releases/tag/v0.3.0
