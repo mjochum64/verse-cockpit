@@ -81,7 +81,7 @@ def page_run(stack):
     def run(scenario):
         async def go():
             async with aiohttp.ClientSession() as s:
-                for _ in range(100):
+                for _ in range(300):  # Kaltstart auf CI-Runnern dauert teils über 10 s
                     try:
                         tabs = await (await s.get(f"http://127.0.0.1:{port}/json")).json()
                         break
