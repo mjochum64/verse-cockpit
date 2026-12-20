@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import shutil
 import subprocess
 import tempfile
@@ -16,7 +17,8 @@ import pytest
 
 from conftest import PANEL_TOKEN, free_port
 
-BROWSER = next((b for b in ("chromium", "chromium-browser", "google-chrome", "google-chrome-stable") if shutil.which(b)), None)
+BROWSER = os.environ.get("VC_TEST_BROWSER") or next(  # VC_TEST_BROWSER: Pfad, falls der Browser nicht im PATH liegt
+    (b for b in ("chromium", "chromium-browser", "google-chrome", "google-chrome-stable") if shutil.which(b)), None)
 pytestmark = pytest.mark.skipif(BROWSER is None, reason="kein Chromium/Chrome gefunden")
 
 
@@ -68,20 +70,26 @@ def page_run(stack):
     """Startet Chromium und liefert eine Funktion, die einen Test-Ablauf mit einer Page ausführt."""
     port = free_port()
     profile = tempfile.mkdtemp(prefix="vc-chrome-")
-    chrome = subprocess.Popen([BROWSER, "--headless=new", "--disable-gpu", "--no-first-run", "--lang=de-DE",
+    # GitHub-Runner (Ubuntu 24.04) erlauben Chromes Sandbox nicht; lokal bleibt sie an
+    sandbox = ["--no-sandbox"] if os.environ.get("CI") else []
+    chrome = subprocess.Popen([BROWSER, *sandbox, "--headless=new", "--disable-gpu", "--no-first-run", "--lang=de-DE",
                                f"--remote-debugging-port={port}", f"--user-data-dir={profile}",
                                "--window-size=1440,1080", "about:blank"],
-                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                              env={**os.environ, "LANG": "de_DE.UTF-8", "LANGUAGE": "de"})  # Linux-Chrome ignoriert --lang
 
     def run(scenario):
         async def go():
             async with aiohttp.ClientSession() as s:
-                for _ in range(100):
+                for _ in range(300):  # Kaltstart auf CI-Runnern dauert teils über 10 s
                     try:
                         tabs = await (await s.get(f"http://127.0.0.1:{port}/json")).json()
                         break
                     except aiohttp.ClientError:
                         await asyncio.sleep(0.1)
+                else:
+                    raise RuntimeError(f"Browser {BROWSER} hat seinen DevTools-Port nicht geöffnet "
+                                       f"(läuft noch: {chrome.poll() is None})")
                 target = next(t for t in tabs if t["type"] == "page")
                 async with s.ws_connect(target["webSocketDebuggerUrl"], max_msg_size=0) as ws:
                     page = Page(ws)

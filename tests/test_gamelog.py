@@ -5,6 +5,7 @@ Alle Logzeilen sind künstlich, nachgebaut nach dem Format von SC 5.0 (ohne echt
 
 import os
 import sqlite3
+import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -90,6 +91,7 @@ def test_find_log_sources(tmp_path, monkeypatch):
     assert path is None and "SC_GAME_DIR" in msg
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="Proton-Präfixe gibt es nur unter Linux")
 def test_find_log_searches_proton_prefix(tmp_path, monkeypatch):
     monkeypatch.setenv("SC_GAME_DIR", "")
     monkeypatch.setattr(gamelog.Path, "home", lambda: tmp_path)

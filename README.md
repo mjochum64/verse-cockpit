@@ -1,5 +1,7 @@
 # Verse Cockpit
 
+[![tests](https://github.com/mjochum64/verse-cockpit/actions/workflows/tests.yml/badge.svg)](https://github.com/mjochum64/verse-cockpit/actions/workflows/tests.yml)
+
 Unofficial tools for the local **Star Citizen telemetry API** (`GameTelemetryService`, SDK `sc-5.0.4`, schema
 `sc.game.telemetry.v1`, game version Alpha 5.0.0).
 
@@ -243,7 +245,10 @@ keep all state in a temporary folder:
 
 They check translations, the favorites file, pairing and access control, the WebSocket messages and game actions.
 The browser tests (hold to confirm, dedicated on/off actions) use headless Chromium or Chrome and are skipped if
-neither is installed.
+neither is installed. If the browser is not on your `PATH`, set `VC_TEST_BROWSER` to its full path.
+
+GitHub Actions runs the same tests on Linux and Windows for every pull request and every push to `main`
+(`.github/workflows/tests.yml`). This checks installation and the tools on Windows, but not the real game.
 
 ## Data and privacy
 

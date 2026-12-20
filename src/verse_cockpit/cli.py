@@ -235,6 +235,9 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main() -> None:
+    for stream in (sys.stdout, sys.stderr):
+        if not stream.isatty():  # Windows: umgeleitete Ausgabe wäre sonst cp1252 und bricht z. B. bei „→“ ab
+            stream.reconfigure(encoding="utf-8", errors="replace")
     args = build_parser().parse_args()
     sys.stdout.reconfigure(line_buffering=True)  # Server-Logs sofort sichtbar, auch bei Umleitung
     try:
