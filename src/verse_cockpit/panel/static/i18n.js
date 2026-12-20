@@ -54,6 +54,7 @@ const I18N = {
     "log.hold_changed": "{action}: Zustand hat sich beim Halten geändert, nichts gesendet",
     "log.power_uncertain": "{action}: Energiezustand unklar (Warnlicht PWR aus, Kraftwerk meldet an), nichts gesendet",
     "hold.label": "{s} s halten",
+    "log.confirmed": "{label}: bestätigt, jetzt {state}", "log.no_change": "{label}: keine Änderung gemeldet",
 
     // Schiff / Quantum / Pilot / Kontrakt
     "v.speed": "Geschwindigkeit", "v.heading": "Kurs", "v.altitude": "Höhe / Radar", "v.vsi": "Steigrate",
@@ -166,6 +167,7 @@ const I18N = {
     "log.hold_changed": "{action}: state changed while holding, nothing sent",
     "log.power_uncertain": "{action}: power state unclear (PWR light off, power plant reports on), nothing sent",
     "hold.label": "hold {s} s",
+    "log.confirmed": "{label}: confirmed, now {state}", "log.no_change": "{label}: no change reported",
 
     "v.speed": "Speed", "v.heading": "Heading", "v.altitude": "Altitude / radar", "v.vsi": "Vertical speed",
     "v.g": "G (peak)", "v.master_mode": "Master mode", "v.gear": "Landing gear", "v.landed": "Landed",

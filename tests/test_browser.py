@@ -161,3 +161,26 @@ def test_context_menu_blocked_on_buttons_only(page_run):
             document.querySelector(sel).dispatchEvent(ev); return ev.defaultPrevented; }))()""")
         assert r == [True, True, True, False]
     page_run(scenario)
+
+
+def test_feedback_confirms_change_or_reports_none(page_run):
+    async def scenario(p: Page):
+        await p.clear_log(); await p.press("v_lights", 0.1)
+        log = await p.log()
+        assert "v_lights →" in log and "Licht" in log and "bestätigt, jetzt" in log, log  # Telemetrie zeigt die Änderung
+        await p.clear_log(); await p.press("v_power_toggle_thrusters", 1.3)
+        assert "bestätigt, jetzt aus" in await p.log()
+        await p.clear_log(); await p.press("v_power_toggle_thrusters", 0.1)
+        assert "bestätigt, jetzt an" in await p.log()
+        # Der Mock ändert bei Flight Ready nichts: nach 1,7 s „keine Änderung gemeldet“, ohne erneutes Senden
+        await p.clear_log(); await p.press("v_flightready", 0.1)
+        assert "keine Änderung" not in await p.log()
+        await asyncio.sleep(1.0)
+        log = await p.log()
+        assert "keine Änderung gemeldet" in log and log.count("v_flightready →") == 1, log
+        # Aktionen ohne Statusanzeige werden nicht beobachtet
+        await p.clear_log(); await p.press("v_invoke_ping", 0.1)
+        await asyncio.sleep(2.0)
+        log = await p.log()
+        assert "v_invoke_ping →" in log and "bestätigt" not in log and "keine Änderung" not in log, log
+    page_run(scenario)
