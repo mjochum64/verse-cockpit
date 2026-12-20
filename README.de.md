@@ -121,6 +121,18 @@ Android-Displayeinstellungen die Bildschirm-Zeitsperre hochsetzen. Getestet ist 
 (1920 × 1200). Mit `?size` in der Adresse (`…:8080/?size#flight`) zeigt das Panel die vom Browser gemeldete Größe an,
 das hilft, wenn etwas nicht passt.
 
+**Zweiter Monitor oder Tablet?** Am Spielrechner selbst hält Star Citizen den Mauszeiger fest, solange das Spiel den
+Fokus hat. Für ein Panel auf dem zweiten Monitor heißt das: erst Esc (oder Alt+Tab) drücken und danach wieder ins Spiel
+klicken. Das kann das Panel nicht ändern. Besser:
+
+- **Handy oder Tablet verwenden.** Ein Tippen darauf nimmt dem Spiel nicht den Fokus, und die Aktionen kommen trotzdem
+  an, weil sie über die Telemetrie-Schnittstelle laufen, nicht über Maus oder Tastatur. Ein altes Handy neben der
+  Tastatur genügt.
+- **Wenn es der zweite Monitor sein soll,** im Spiel den Anzeigemodus **Borderless** statt Vollbild wählen. Dann wird
+  das Spiel beim Klick auf den anderen Monitor nicht minimiert; zum Fliegen muss man aber wieder hineinklicken.
+- **Häufige Aktionen im Spiel auf Tasten** oder den Joystick legen und das Panel für den Rest nutzen. Seine
+  Statusanzeigen folgen auch Aktionen, die im Spiel ausgelöst werden.
+
 **Sprache:** Die Oberfläche gibt es auf Deutsch und Englisch. Ohne eigene Wahl gilt die Browsersprache (Deutsch bei `de*`, sonst
 Englisch); der Umschalter **DE | EN** oben rechts überschreibt das und wird im Browser gespeichert. Namen aus dem Spiel (Orte,
 Kontrakte, Schiffe) erscheinen so, wie das Spiel sie liefert. Weitere Sprachen: Block in
