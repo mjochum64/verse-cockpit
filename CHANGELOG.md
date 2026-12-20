@@ -3,7 +3,11 @@
 All notable changes to this project are documented here. Versions follow [Semantic Versioning](https://semver.org/);
 while the version is `0.x`, the project is in beta and anything may change.
 
-## [Unreleased]
+## [0.5.1] – 2026-12-20
+
+Fixes from a recorded test flight with the real game, and Windows confirmed.
+
+**Compatible with:** Star Citizen Alpha 5.0.0, SDK release `sc-5.0.4`, schema `sc.game.telemetry.v1` (unchanged).
 
 ### Changed
 
@@ -27,6 +31,18 @@ Found in a recorded test flight with the real game:
 - **Quantum arrival alarm** no longer fires for jumps that are shorter than the warning time.
 - **Radar altitude in space:** the game sends the largest float value; the panel shows "–" instead of a 39-digit number.
 - **Replay:** recordings with that value could not be played back with `mock --replay`.
+
+### Confirmed
+
+- Windows: a tester ran the game with the panel on a tablet; everything worked.
+- Test flight on Linux (Proton): shields, weapons and master mode report within 0.2 s; abandoned contracts get the
+  outcome "abandoned" from the Game.log; the replayed recording no longer raises the false hydrogen alarm.
+- Tests pass on Linux and Windows in CI.
+
+### Known limitations
+
+- The missile warning alarm has still not been seen in a real fight.
+- If you use your own `config/panel.toml`, set `status = "flight_ready"` for Flight Ready to get the new status.
 
 ## [0.5.0] – 2026-12-20
 
@@ -234,7 +250,7 @@ First public release (beta).
 - The panel uses plain HTTP; use it only on a home network you trust.
 - Command-line output is in German.
 
-[Unreleased]: https://github.com/mjochum64/verse-cockpit/compare/v0.5.0...HEAD
+[0.5.1]: https://github.com/mjochum64/verse-cockpit/releases/tag/v0.5.1
 [0.5.0]: https://github.com/mjochum64/verse-cockpit/releases/tag/v0.5.0
 [0.4.1]: https://github.com/mjochum64/verse-cockpit/releases/tag/v0.4.1
 [0.4.0]: https://github.com/mjochum64/verse-cockpit/releases/tag/v0.4.0
