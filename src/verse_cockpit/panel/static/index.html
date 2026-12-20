@@ -123,8 +123,10 @@
   .favs.big.three button.act { min-height: 64px; padding: 22px 10px 10px; font-size: 15px; }
   .favs.big.three button.act .t { padding-right: 0; }  /* Tastenkürzel steht oben rechts über dem Text */
   #view-onfoot > section:last-child { display: flex; flex-direction: column; min-height: 0; }
-  /* nebeneinander: die rechte Karte so hoch wie die linke, die Emotes scrollen darin */
-  @media (min-width: 821px) { #view-onfoot > section:last-child { contain: size; } }
+  /* nebeneinander: die rechte Karte höchstens bis zum unteren Bildschirmrand, die Emotes scrollen nur, wenn der Platz
+     nicht reicht (unabhängig davon, wie hoch die linke Karte gerade ist) */
+  @media (min-width: 821px) { #view-onfoot { align-items: start; }
+    #view-onfoot > section:last-child { max-height: calc(100dvh - 74px); } }
   .emotes { display: flex; flex-wrap: wrap; gap: 6px; overflow-y: auto; min-height: 0; flex: 1; align-content: flex-start; }
   .emotes button.act { min-height: 36px; padding: 4px 10px; font-size: 14px; }
   @media (max-width: 600px) { .fl-tiles, .fl-tiles.four { grid-template-columns: repeat(2, minmax(0, 1fr)); } .tile { min-height: 64px; } }
