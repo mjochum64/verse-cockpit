@@ -70,7 +70,9 @@ def page_run(stack):
     """Startet Chromium und liefert eine Funktion, die einen Test-Ablauf mit einer Page ausführt."""
     port = free_port()
     profile = tempfile.mkdtemp(prefix="vc-chrome-")
-    chrome = subprocess.Popen([BROWSER, "--headless=new", "--disable-gpu", "--no-first-run", "--lang=de-DE",
+    # GitHub-Runner (Ubuntu 24.04) erlauben Chromes Sandbox nicht; lokal bleibt sie an
+    sandbox = ["--no-sandbox"] if os.environ.get("CI") else []
+    chrome = subprocess.Popen([BROWSER, *sandbox, "--headless=new", "--disable-gpu", "--no-first-run", "--lang=de-DE",
                                f"--remote-debugging-port={port}", f"--user-data-dir={profile}",
                                "--window-size=1440,1080", "about:blank"],
                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -84,6 +86,9 @@ def page_run(stack):
                         break
                     except aiohttp.ClientError:
                         await asyncio.sleep(0.1)
+                else:
+                    raise RuntimeError(f"Browser {BROWSER} hat seinen DevTools-Port nicht geöffnet "
+                                       f"(läuft noch: {chrome.poll() is None})")
                 target = next(t for t in tabs if t["type"] == "page")
                 async with s.ws_connect(target["webSocketDebuggerUrl"], max_msg_size=0) as ws:
                     page = Page(ws)

@@ -11,6 +11,11 @@ while the version is `0.x`, the project is in beta and anything may change.
   push to `main`.
 - `VC_TEST_BROWSER` sets the browser for the browser tests if it is not on the `PATH`.
 
+### Fixed
+
+- Windows: the tools no longer crash at start when their output is redirected (to a file, another program or
+  the Task Scheduler); such output is now written as UTF-8. Found by the first Windows CI run.
+
 ## [0.4.0] – 2026-12-20
 
 Real contract outcomes from the game's `Game.log`.

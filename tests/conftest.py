@@ -114,7 +114,10 @@ def stack(tmp_path_factory) -> Stack:
         wait_port(panel_port)
     except TimeoutError:
         mock.stop(); panel.stop()
-        raise
+        out = []
+        while not panel.lines.empty():
+            out.append(panel.lines.get())
+        raise TimeoutError("Panel nicht gestartet. Ausgabe:\n" + "".join(out)) from None
     yield Stack(f"http://127.0.0.1:{panel_port}", panel_port, panel, mock)
     panel.stop()
     mock.stop()
