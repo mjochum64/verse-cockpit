@@ -115,8 +115,8 @@ einem Tab erscheinen, legt `tab` beim Favoriten in `config/panel.toml` fest, z. 
 `tab = ["flight", "quantum"]`; die Übersicht zeigt immer alle. Der gewählte Tab wird im Browser und in der Adresse
 gespeichert, `http://<adresse>:8080/#flight` öffnet also direkt den Flug-Tab. Jedes Gerät merkt sich seinen eigenen Tab.
 
-**Tipps fürs Tablet (Android, Chrome):** Unten in der Tab-Leiste auf **Vollbild** tippen, dann verschwinden Adress- und
-Statusleiste. Das Panel kann das Display nicht wach halten (Browser erlauben das nur über HTTPS); deshalb in den
+**Tipps fürs Tablet (Android, Chrome):** Oben in der Kopfzeile auf das Vollbild-Symbol (neben der Glocke) tippen, dann
+verschwinden Adress- und Statusleiste. Das Panel kann das Display nicht wach halten (Browser erlauben das nur über HTTPS); deshalb in den
 Android-Displayeinstellungen die Bildschirm-Zeitsperre hochsetzen. Getestet ist das Layout auf einem 10,3"-Tablet quer
 (1920 × 1200). Mit `?size` in der Adresse (`…:8080/?size#flight`) zeigt das Panel die vom Browser gemeldete Größe an,
 das hilft, wenn etwas nicht passt.

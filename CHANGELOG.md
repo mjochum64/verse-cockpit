@@ -3,6 +3,13 @@
 All notable changes to this project are documented here. Versions follow [Semantic Versioning](https://semver.org/);
 while the version is `0.x`, the project is in beta and anything may change.
 
+## [Unreleased]
+
+### Changed
+
+- Panel: the fullscreen switch moved from the bottom of the tab bar to the header, next to the alarm bell. The
+  "Statistics" entry left the tab bar; it is still in the header.
+
 ## [0.5.1] – 2026-12-20
 
 Fixes from a recorded test flight with the real game, and Windows confirmed.
@@ -250,6 +257,7 @@ First public release (beta).
 - The panel uses plain HTTP; use it only on a home network you trust.
 - Command-line output is in German.
 
+[Unreleased]: https://github.com/mjochum64/verse-cockpit/compare/v0.5.1...HEAD
 [0.5.1]: https://github.com/mjochum64/verse-cockpit/releases/tag/v0.5.1
 [0.5.0]: https://github.com/mjochum64/verse-cockpit/releases/tag/v0.5.0
 [0.4.1]: https://github.com/mjochum64/verse-cockpit/releases/tag/v0.4.1

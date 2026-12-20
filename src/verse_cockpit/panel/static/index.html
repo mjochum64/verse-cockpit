@@ -23,6 +23,8 @@
   .chip.bad { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 50%, transparent); }
   .alarm-chip { appearance: none; background: none; font: inherit; font-size: 13px; padding: 4px 10px; cursor: pointer; }
   .alarm-chip.on { color: var(--warn); border-color: var(--warn); }
+  .fs-chip { display: inline-flex; align-items: center; padding: 4px 9px; }
+  .fs-chip.on { color: var(--accent); border-color: var(--accent); }
   .spacer { flex: 1; }
   main { display: grid; grid-template-columns: minmax(320px, 1fr) minmax(320px, 1.1fr); gap: 12px; padding: 12px; }
   @media (max-width: 820px) { main { grid-template-columns: 1fr; } #controls { order: -1; } .hint, kbd { display: none; } }
@@ -84,8 +86,6 @@
                border: 1px solid var(--line); background: var(--panel); color: var(--dim); font: 600 13px/1.2 inherit;
                text-align: center; cursor: pointer; text-decoration: none; touch-action: manipulation; }
   #rail .tab[aria-selected="true"] { color: var(--text); border-color: var(--accent); background: #16202b; box-shadow: inset 3px 0 0 var(--accent); }
-  #rail .tab.link { color: var(--accent); }
-  #rail .tab.fs { margin-top: auto; min-height: 44px; font-weight: 500; }
   #alarm { position: fixed; left: 50%; top: 60px; transform: translateX(-50%); z-index: 20; max-width: min(92vw, 720px);
            padding: 14px 22px; border-radius: 12px; font-size: 22px; font-weight: 700; text-align: center; cursor: pointer;
            background: #2a1f05; color: var(--warn); border: 2px solid var(--warn); box-shadow: 0 8px 30px #000a; }
@@ -94,7 +94,6 @@
     #app { flex-direction: column; align-items: stretch; }
     #rail { flex-direction: row; width: auto; position: static; max-height: none; overflow-x: auto; padding: 10px 12px 0; }
     #rail .tab { width: auto; min-width: 84px; min-height: 44px; }
-    #rail .tab.fs { margin-top: 0; }
   }
 
   /* ---------- Flug-Tab ---------- */
@@ -138,6 +137,7 @@
   <span id="c-perf" class="chip muted">–</span>
   <a class="chip" href="/stats" style="color:var(--accent);text-decoration:none" data-i18n="nav.stats"></a>
   <button id="alarm-mode" class="chip alarm-chip" type="button"></button>
+  <button id="fullscreen" class="chip alarm-chip fs-chip" type="button" data-i18n-title="tab.fullscreen" aria-label=""><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M1 5V1h4M11 1h4v4M15 11v4h-4M5 15H1v-4"/></svg></button>
   <span id="lang"></span>
 </header>
 
@@ -148,8 +148,6 @@
   <button class="tab" role="tab" data-tab="quantum" data-i18n="tab.quantum"></button>
   <button class="tab" role="tab" data-tab="systems" data-i18n="tab.systems"></button>
   <button class="tab" role="tab" data-tab="pilot" data-i18n="tab.pilot"></button>
-  <a class="tab link" href="/stats" data-i18n="tab.stats"></a>
-  <button class="tab fs" id="fullscreen" type="button" data-i18n="tab.fullscreen"></button>
 </nav>
 <div id="views">
 <main id="view-overview" class="view" role="tabpanel">
@@ -668,9 +666,12 @@ function showTab(id) {
 document.querySelectorAll("#rail .tab[data-tab]").forEach((b) => { b.onclick = () => showTab(b.dataset.tab); });
 addEventListener("hashchange", () => showTab(location.hash.slice(1)));
 showTab(location.hash.slice(1) || localStorage.getItem("sc_tab") || "overview");
-// Vollbild (Android-Chrome blendet Adress- und Statusleiste aus); nur auf Tipp möglich
+// Vollbild (Android-Chrome blendet Adress- und Statusleiste aus); nur auf Tipp möglich. Ohne Vollbild-Funktion
+// (z. B. iPhone) bleibt der Schalter in der Kopfzeile ausgeblendet.
 const fsBtn = $("fullscreen");
 if (!document.documentElement.requestFullscreen) fsBtn.hidden = true;
+fsBtn.setAttribute("aria-label", t("tab.fullscreen"));
+document.addEventListener("fullscreenchange", () => fsBtn.classList.toggle("on", !!document.fullscreenElement));
 // Messhilfe: …/?size zeigt die vom Browser gemeldete Größe (CSS-Pixel) und den Pixelfaktor
 if (new URLSearchParams(location.search).has("size")) {
   const box = document.createElement("div"); box.id = "sizeinfo"; document.body.appendChild(box);
