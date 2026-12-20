@@ -1,6 +1,6 @@
 [project]
 name = "verse-cockpit"
-version = "0.2.0"
+version = "0.3.0"
 description = "Unofficial tools for the local Star Citizen telemetry API (cockpit panel, session and performance logger). Not affiliated with RSI or Cloud Imperium Games."
 readme = "README.md"
 license = "MIT AND LicenseRef-StarCitizen-Developer-Terms"  # proto/ und daraus erzeugte Stubs: SDK-Lizenz

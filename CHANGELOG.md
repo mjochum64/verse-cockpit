@@ -3,7 +3,11 @@
 All notable changes to this project are documented here. Versions follow [Semantic Versioning](https://semver.org/);
 while the version is `0.x`, the project is in beta and anything may change.
 
-## [Unreleased]
+## [0.3.0] – 2026-12-20
+
+Safer game actions and feedback on whether they worked.
+
+**Compatible with:** Star Citizen Alpha 5.0.0, SDK release `sc-5.0.4`, schema `sc.game.telemetry.v1` (unchanged).
 
 ### Added
 
@@ -23,9 +27,22 @@ while the version is `0.x`, the project is in beta and anything may change.
 - **Boarding guard:** when the PWR warning light shows "off" while the power plant still reports "on", the panel shows
   power as off and never sends a power toggle.
 
+### Fixed
+
+- Long presses on buttons and tabs no longer open the browser's context menu (Android Chrome).
+
 ### Confirmed in the game
 
+- The game offers `v_power_set_on`/`_off` and `v_power_set_{thrusters,shields,weapons}_on`/`_off`; the power favorites
+  use them. Hold to confirm was tested by touch on an Android tablet.
 - The performance logger works with the real game, also while the panel is running at the same time.
+
+### Known limitations
+
+- Action feedback was developed against the mock server. Some favorites may report "no change" although the game
+  reacted, if the game reports the change later than 1.7 seconds or not at all.
+- The boarding guard was only tested with simulated telemetry.
+- The limitations of 0.1.0 still apply, except for the performance logger, which is now confirmed in the game.
 
 ## [0.2.0] – 2026-12-19
 
@@ -88,5 +105,6 @@ First public release (beta).
 - The panel uses plain HTTP; use it only on a home network you trust.
 - Command-line output is in German.
 
+[0.3.0]: https://github.com/mjochum64/verse-cockpit/releases/tag/v0.3.0
 [0.2.0]: https://github.com/mjochum64/verse-cockpit/releases/tag/v0.2.0
 [0.1.0]: https://github.com/mjochum64/verse-cockpit/releases/tag/v0.1.0
