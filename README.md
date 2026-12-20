@@ -26,8 +26,8 @@ Unofficial tools for the local **Star Citizen telemetry API** (`GameTelemetrySer
   quantum, warning-panel, pilot and contract status, and has buttons and hotkeys that trigger game actions.
   Tabs for flight, quantum, systems and pilot show large values next to the matching buttons, sized for a tablet.
   The interface is in English and German.
-- **Session logger:** records your balance, the tracked contract (with an estimated reward), locations, quantum jumps,
-  deaths and CrimeStat. A statistics page in the panel shows the results.
+- **Session logger:** records your balance, contracts (with the real outcome from the game's `Game.log` and an
+  estimated reward), locations, quantum jumps, deaths and CrimeStat. A statistics page in the panel shows the results.
 - **Performance logger:** records FPS, frame times, ping and server FPS. You give each run a label (for example a
   Proton version or a graphics setting) and compare runs.
 - Helpers: `check`, `actions`, `trigger`, `record`, and a **mock server** for testing without the game.
@@ -169,13 +169,37 @@ refreshes every 30 s. The page also works without `--log` and then shows the ses
 
 Command-line output is in German.
 
-Limits, because the API shows only the *tracked* contract and reports neither completion nor reward:
+### Contract outcomes from Game.log
 
-- Contracts you do not track are not recorded.
+The API shows only the *tracked* contract and reports neither completion nor reward. The game's `Game.log` fills
+part of that gap: it lists every contract you accept and how it ended. The logger reads it while it runs, if it finds
+it. Set the game folder in `.env` (see `.env.example`), or pass `--game-dir` to `panel` or `session record`:
+
+```
+SC_GAME_DIR=C:\Program Files\Roberts Space Industries\StarCitizen\LIVE
+```
+
+On Linux point it to the `LIVE` folder inside your Wine/Proton prefix. Without the setting the logger looks in the
+Windows default folder and in the usual Lutris, umu and Steam Proton prefixes. On start it prints which file it reads.
+
+With `Game.log`:
+
+- **Every accepted contract** is recorded, also those you never track. Contracts accepted earlier in the same game
+  run are picked up too, because the log is read from the start.
+- **Outcome** is the game's own: "completed", "abandoned", "failed" or "withdrawn". Contracts without an end in the
+  log stay "open at session end".
+- Log and telemetry are matched by title and time; the game uses different IDs in each.
+
+Without `Game.log` (or for contracts it does not mention), the logger estimates:
+
 - **Outcome** "probably completed" means: all objectives were done, or the balance rose shortly after the contract
   ended. Otherwise it is "ended, unclear" (abandoned, expired or no longer tracked).
-- **Reward** = balance increases from 10 s before to 60 s after the contract ended. A sale in that window counts
-  too. If you switch straight to another contract, income shortly afterwards counts for the previous one.
+
+In both cases:
+
+- **Reward** = balance increases from 10 s before to 60 s after the contract ended. The log has no payout lines. A
+  sale in that window counts too. If two contracts end in the same window, the income is not assigned to either.
+  Abandoned, failed or withdrawn contracts get no reward.
 
 ## Performance logger
 
@@ -217,8 +241,10 @@ neither is installed.
   other server, and telemetry is never combined across players.
 - The panel sends live telemetry (ship, location, balance, contract, vitals, and the player name for display) to
   paired browsers on your network. The browser stores only the pairing cookie and the language choice.
-- `data/sessions.sqlite` (session logger) stores balance changes, tracked contracts, locations, quantum jumps, deaths,
+- `data/sessions.sqlite` (session logger) stores balance changes, contracts, locations, quantum jumps, deaths,
   downs and CrimeStat with time stamps. It never stores the player name.
+- `Game.log` is only read, never changed or copied. The logger takes contract title, mission ID, time and outcome
+  from it; the player name and player ID in the same lines are ignored.
 - `data/perf.sqlite` (performance logger) stores performance values, labels, notes, location and shard name.
 - Recordings from `verse-cockpit record` contain complete frames, including player name, location and balance.
 - Data is kept until you delete it. To delete everything, remove the `data/` folder and

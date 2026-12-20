@@ -3,6 +3,25 @@
 All notable changes to this project are documented here. Versions follow [Semantic Versioning](https://semver.org/);
 while the version is `0.x`, the project is in beta and anything may change.
 
+## [Unreleased]
+
+### Added
+
+- **Contract outcomes from `Game.log`:** with `panel --log` or `session record`, the session logger reads the game's
+  `Game.log` and records every accepted contract, also untracked ones, with the game's own outcome (completed,
+  abandoned, failed, withdrawn). Log and telemetry are matched by title and time.
+- `SC_GAME_DIR` in `.env` and `--game-dir` set the game folder. Without them the logger searches the Windows default
+  folder and common Lutris, umu and Steam Proton prefixes.
+- Tests for the log parser and for matching log and telemetry, with made-up log lines.
+
+### Changed
+
+- A contract reward is only assigned if exactly one contract ended in the time window; abandoned, failed or
+  withdrawn contracts get none.
+- Statistics: the contracts key figure counts completed and probably completed contracts; contracts without
+  objective data show "–" instead of "0/0".
+- Existing session databases get two new columns automatically.
+
 ## [0.3.0] – 2026-12-20
 
 Safer game actions and feedback on whether they worked.
@@ -105,6 +124,7 @@ First public release (beta).
 - The panel uses plain HTTP; use it only on a home network you trust.
 - Command-line output is in German.
 
+[Unreleased]: https://github.com/mjochum64/verse-cockpit/compare/v0.3.0...HEAD
 [0.3.0]: https://github.com/mjochum64/verse-cockpit/releases/tag/v0.3.0
 [0.2.0]: https://github.com/mjochum64/verse-cockpit/releases/tag/v0.2.0
 [0.1.0]: https://github.com/mjochum64/verse-cockpit/releases/tag/v0.1.0

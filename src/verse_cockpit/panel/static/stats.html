@@ -324,7 +324,7 @@ function render() {
         contractsAll.map((c) => [c.title || "–", c.giver || "–", c.count, c.done, dur(c.avg_duration), uec(c.reward, true), uec(c.avg_reward, true), c.per_hour === null ? "–" : uec(c.per_hour, true)]),
         new Set([2, 3, 4, 5, 6, 7]));
   table($("table-contracts"), ["th.start", "th.title", "th.giver", "th.objectives", "th.duration", "th.outcome", "th.reward", "th.per_hour"].map((k) => t(k)),
-        current.contracts.map((c) => [hhmm(c.first_seen), c.title || "–", c.giver || "–", `${c.completed}/${c.total}`, dur(c.duration), t("outcome." + c.outcome_code),
+        current.contracts.map((c) => [hhmm(c.first_seen), c.title || "–", c.giver || "–", c.total ? `${c.completed}/${c.total}` : "–", dur(c.duration), t("outcome." + c.outcome_code),
                                       c.reward ? uec(c.reward, true) : "–", c.per_hour === null ? "–" : uec(c.per_hour, true)]),
         new Set([3, 4, 6, 7]));
   const tl = $("timeline"); tl.replaceChildren();

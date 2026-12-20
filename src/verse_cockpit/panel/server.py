@@ -334,12 +334,14 @@ def _lan_ips() -> list[str]:
 
 
 async def run(client: TelemetryClient, host: str, port: int, token: str, favorites_path: Path,
-              session_db: Path, log: bool = False) -> None:
+              session_db: Path, log: bool = False, game_dir: str | None = None) -> None:
     logger = None
+    log_task = None
     if log:
-        from ..sessionlog import SessionLogger
+        from ..sessionlog import SessionLogger, start_gamelog
         logger = SessionLogger(session_db)
         print(f"[panel] Session-Logging aktiv → {session_db}")
+        log_task = start_gamelog(logger, game_dir)
     panel = Panel(client, token, load_favorites(favorites_path), logger, session_db)
     app = web.Application()
     app.router.add_get("/", panel.index)
@@ -365,7 +367,7 @@ async def run(client: TelemetryClient, host: str, port: int, token: str, favorit
     try:
         await asyncio.gather(*tasks)
     finally:
-        for t in tasks:
+        for t in tasks + ([log_task] if log_task else []):
             t.cancel()
         if panel.logger:
             panel.logger.close()

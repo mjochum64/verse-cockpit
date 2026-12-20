@@ -86,6 +86,14 @@ class Stack:
     mock: Proc
 
 
+GAME_LOG_TEMPLATE = (
+    '<{ts}> [Notice] <SHUDEvent_OnNotification> Added notification "Contract Accepted:  Log Test Contract: " [1] to queue. '
+    "New queue size: 1, MissionId: [0f0f0f0f-1111-2222-3333-444444444444], ObjectiveId: []\n"
+    "<{ts}> [Notice] <EndMission> Ending mission for player. MissionId[0f0f0f0f-1111-2222-3333-444444444444] "
+    "Player[TestPilot] PlayerId[1] CompletionType[Complete] Reason[Mission Ended]\n"
+)
+
+
 @pytest.fixture(scope="session")
 def stack(tmp_path_factory) -> Stack:
     """Mock-Server und Panel (mit Session-Logger) für alle Tests einer Sitzung."""
@@ -93,9 +101,11 @@ def stack(tmp_path_factory) -> Stack:
         pytest.skip("Python-Stubs fehlen: zuerst `python scripts/gen_proto.py` ausführen")
     state = tmp_path_factory.mktemp("state")
     grpc_port, panel_port = free_port(), free_port()
+    game_dir = tmp_path_factory.mktemp("LIVE")  # künstliches Game.log statt des echten aus der .env
+    (game_dir / "Game.log").write_text(GAME_LOG_TEMPLATE.format(ts=time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime())))
     env = {**os.environ, "PYTHONUNBUFFERED": "1", "XDG_STATE_HOME": str(state),
            "SC_TELEMETRY_PASSPHRASE": "mock-test-pass", "SC_TELEMETRY_ADDR": f"127.0.0.1:{grpc_port}",
-           "SC_PANEL_TOKEN": PANEL_TOKEN}
+           "SC_PANEL_TOKEN": PANEL_TOKEN, "SC_GAME_DIR": str(game_dir)}
     mock = _start(["mock"], env)
     wait_port(grpc_port)
     panel = _start(["panel", "--host", "127.0.0.1", "--port", str(panel_port), "--log",

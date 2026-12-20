@@ -20,7 +20,7 @@ Inoffizielle Werkzeuge für die lokale **Star Citizen Telemetry API** (SDK 5.0.4
 <p align="center"><sub>Screenshots aus dem eingebauten Mock-Server (englische Oberfläche), keine echte Spielsitzung.</sub></p>
 
 - **Cockpit-Panel:** Webseite für Handy, Tablet oder Zweitrechner im Heimnetz mit Live-Status (Schiff, Quantum, Warnpanel, Pilot, Kontrakt) und Buttons/Tasten für Spielaktionen; Tabs für Flug, Quantum, Systeme und Pilot zeigen große Werte neben den passenden Buttons, ausgelegt fürs Tablet
-- **Session-Logger:** protokolliert Kontostand, verfolgte Kontrakte (mit geschätztem Ertrag), Orte, Quantum-Sprünge, Tode und CrimeStat
+- **Session-Logger:** protokolliert Kontostand, Kontrakte (mit echtem Ergebnis aus dem `Game.log` des Spiels und geschätztem Ertrag), Orte, Quantum-Sprünge, Tode und CrimeStat
 - **Performance-Logger:** zeichnet FPS, Frametimes, Ping und Server-FPS auf und vergleicht Läufe per Label (z. B. Proton-Versionen)
 - Hilfswerkzeuge: `check`, `actions`, `trigger`, `record` sowie ein **Mock-Server** zum Testen ohne Spiel
 
@@ -137,12 +137,36 @@ aktualisiert sich alle 30 s. Die Seite funktioniert auch ohne `--log`; sie zeigt
 Die Daten liegen in `data/sessions.sqlite`. Gespeichert wird nur bei Änderungen, der Spielername nie. Eine Sitzung
 entspricht einem Lauf von Panel bzw. Logger.
 
-Grenzen, weil die API nur den *verfolgten* Kontrakt zeigt und weder Abschluss noch Belohnung meldet:
-- Nicht verfolgte Kontrakte erscheinen nicht.
+### Kontrakt-Ergebnisse aus dem Game.log
+
+Die API zeigt nur den *verfolgten* Kontrakt und meldet weder Abschluss noch Belohnung. Das `Game.log` des Spiels
+schließt einen Teil der Lücke: Darin steht jeder angenommene Auftrag und wie er endete. Der Logger liest es mit, wenn
+er es findet. Den Spielordner trägst du in `.env` ein (siehe `.env.example`) oder gibst ihn mit `--game-dir` an
+`panel` bzw. `session record`:
+
+```
+SC_GAME_DIR=/home/<user>/Games/umu/umu-starcitizen/drive_c/Program Files/Roberts Space Industries/StarCitizen/LIVE
+```
+
+Unter Windows ist das z. B. `C:\Program Files\Roberts Space Industries\StarCitizen\LIVE`. Ohne Eintrag sucht der
+Logger im Windows-Standardordner und in den üblichen Präfixen von Lutris, umu und Steam/Proton. Beim Start zeigt er an,
+welche Datei er liest.
+
+Mit `Game.log`:
+- **Jeder angenommene Auftrag** wird erfasst, auch nie verfolgte. Aufträge, die früher im selben Spiellauf angenommen
+  wurden, kommen ebenfalls dazu, weil das Log von Anfang an gelesen wird.
+- **Ergebnis** ist das des Spiels: „abgeschlossen“, „abgebrochen“, „fehlgeschlagen“ oder „zurückgezogen“. Aufträge
+  ohne Ende im Log bleiben „offen bei Sitzungsende“.
+- Log und Telemetrie werden über Titel und Zeit zusammengeführt; das Spiel verwendet in beiden verschiedene IDs.
+
+Ohne `Game.log` (oder für Aufträge, die dort nicht stehen) schätzt der Logger:
 - **Ergebnis** „vermutlich abgeschlossen“ heißt: Alle Ziele waren erledigt, oder der Kontostand stieg kurz nach dem
   Ende. Sonst lautet es „beendet, unklar“ (abgebrochen, abgelaufen oder nur nicht mehr verfolgt).
-- **Ertrag** = Kontostand-Anstiege von 10 s vor bis 60 s nach dem Kontraktende. Ein Verkauf in diesem Fenster wird
-  mitgezählt. Wechselst du direkt auf einen anderen Kontrakt, zählt eine Einnahme kurz danach zum vorherigen.
+
+In beiden Fällen:
+- **Ertrag** = Kontostand-Anstiege von 10 s vor bis 60 s nach dem Kontraktende; Auszahlungen stehen nicht im Log. Ein
+  Verkauf in diesem Fenster wird mitgezählt. Enden zwei Aufträge im selben Fenster, wird die Einnahme keinem
+  zugeordnet. Abgebrochene, fehlgeschlagene und zurückgezogene Aufträge bekommen keinen Ertrag.
 
 ## Performance-Logger
 
@@ -185,8 +209,10 @@ und werden übersprungen, wenn keins davon installiert ist.
   einen anderen Server; Telemetrie verschiedener Spieler wird nie zusammengeführt.
 - Das Panel schickt Live-Telemetrie (Schiff, Ort, Kontostand, Kontrakt, Vitalwerte, zur Anzeige auch den Spielernamen)
   an gekoppelte Browser im Heimnetz. Der Browser speichert nur den Kopplungs-Cookie und die Sprachwahl.
-- `data/sessions.sqlite` (Session-Logger): Kontostand-Änderungen, verfolgte Kontrakte, Orte, Quantum-Sprünge, Tode,
+- `data/sessions.sqlite` (Session-Logger): Kontostand-Änderungen, Kontrakte, Orte, Quantum-Sprünge, Tode,
   Downs und CrimeStat mit Zeitstempel, nie den Spielernamen.
+- `Game.log` wird nur gelesen, nie verändert oder kopiert. Übernommen werden Auftragstitel, Missions-ID, Zeit und
+  Ergebnis; Spielername und Spieler-ID aus denselben Zeilen werden ignoriert.
 - `data/perf.sqlite` (Performance-Logger): Leistungswerte, Label, Notiz, Ort und Shard-Name.
 - Mitschnitte von `verse-cockpit record` enthalten vollständige Frames, auch Spielername, Ort und Kontostand.
 - Die Daten bleiben, bis du sie löschst. Alles löschen: Ordner `data/` und `~/.local/state/verse-cockpit/` entfernen.

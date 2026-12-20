@@ -4,10 +4,14 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
-from .sessionlog import OUTCOME_DONE, OUTCOME_OPEN, OUTCOME_UNCLEAR
+from .sessionlog import (OUTCOME_ABANDONED, OUTCOME_COMPLETED, OUTCOME_DONE, OUTCOME_FAILED, OUTCOME_OPEN,
+                         OUTCOME_UNCLEAR, OUTCOME_WITHDRAWN)
 
 # In der Datenbank stehen die Ergebnisse als deutscher Text; nach außen gehen sprachneutrale Codes.
-OUTCOME_CODES = {OUTCOME_DONE: "done", OUTCOME_UNCLEAR: "unclear", OUTCOME_OPEN: "open", None: "running"}
+OUTCOME_CODES = {OUTCOME_DONE: "done", OUTCOME_UNCLEAR: "unclear", OUTCOME_OPEN: "open", None: "running",
+                 OUTCOME_COMPLETED: "completed", OUTCOME_ABANDONED: "abandoned", OUTCOME_FAILED: "failed",
+                 OUTCOME_WITHDRAWN: "withdrawn"}
+_DONE_SQL = f"('{OUTCOME_DONE}', '{OUTCOME_COMPLETED}')"  # sicher oder vermutlich abgeschlossen
 
 MIN_RATE_SECONDS = 60  # darunter wird kein „pro Stunde“ berechnet
 
@@ -33,7 +37,7 @@ def sessions_data(db: sqlite3.Connection) -> list[dict]:
     rows = db.execute(
         f"""SELECT s.*,
               (SELECT COUNT(*) FROM contracts c WHERE c.session_id = s.id) AS contracts,
-              (SELECT COUNT(*) FROM contracts c WHERE c.session_id = s.id AND c.outcome = '{OUTCOME_DONE}') AS contracts_done,
+              (SELECT COUNT(*) FROM contracts c WHERE c.session_id = s.id AND c.outcome IN {_DONE_SQL}) AS contracts_done,
               (SELECT COUNT(*) FROM events e WHERE e.session_id = s.id AND e.type = 'ACTOR_DEAD') AS deaths
            FROM sessions s ORDER BY s.id"""
     ).fetchall()
@@ -94,7 +98,7 @@ def session_data(db: sqlite3.Connection, session_id: int | None) -> dict | None:
 
 def contracts_data(db: sqlite3.Connection) -> list[dict]:
     rows = db.execute(
-        f"""SELECT title, giver, COUNT(*) AS n, SUM(outcome = '{OUTCOME_DONE}') AS done,
+        f"""SELECT title, giver, COUNT(*) AS n, SUM(outcome IN {_DONE_SQL}) AS done,
                   SUM(COALESCE(ended_at, last_seen) - first_seen) AS secs, SUM(reward_estimate) AS reward
            FROM contracts GROUP BY title, giver ORDER BY reward DESC, n DESC"""
     ).fetchall()
@@ -218,7 +222,7 @@ def report(path: Path, session_id: int | None) -> str:
         table = [["Start", "Dauer", "Titel", "Auftraggeber", "Ziele", "Ergebnis", "Ertrag (geschätzt)", "pro Stunde"]]
         for c in d["contracts"]:
             table.append([_t(c["first_seen"], "%H:%M"), _dur(c["duration"]), c["title"] or "–", c["giver"] or "–",
-                          f"{c['completed']}/{c['total']}", c["outcome"], _uec(c["reward"], True) if c["reward"] else "–",
+                          f"{c['completed']}/{c['total']}" if c["total"] else "–", c["outcome"], _uec(c["reward"], True) if c["reward"] else "–",
                           _uec(c["per_hour"], True)])
         lines.append(_table(table, right={1, 4, 6, 7}))
     else:
