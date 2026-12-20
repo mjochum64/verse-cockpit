@@ -190,6 +190,16 @@ With `Game.log`:
   log stay "open at session end".
 - Log and telemetry are matched by title and time; the game uses different IDs in each.
 
+**Older game runs:** the game keeps the logs of earlier runs in `logbackups/`. Import their contracts once (running
+it again changes nothing):
+
+```bash
+.venv/bin/verse-cockpit session import-log
+```
+
+Each game run is added to the recorded session it overlaps most; otherwise it becomes its own session, marked
+"Game.log" on the statistics page. Imported contracts have no reward, because there was no balance data.
+
 Without `Game.log` (or for contracts it does not mention), the logger estimates:
 
 - **Outcome** "probably completed" means: all objectives were done, or the balance rose shortly after the contract

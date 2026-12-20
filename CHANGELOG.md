@@ -12,7 +12,10 @@ while the version is `0.x`, the project is in beta and anything may change.
   abandoned, failed, withdrawn). Log and telemetry are matched by title and time.
 - `SC_GAME_DIR` in `.env` and `--game-dir` set the game folder. Without them the logger searches the Windows default
   folder and common Lutris, umu and Steam Proton prefixes.
-- Tests for the log parser and for matching log and telemetry, with made-up log lines.
+- **`session import-log`:** imports contracts from `Game.log` and the earlier game runs in `logbackups/`. Each run
+  joins the recorded session it overlaps most, otherwise it gets its own session (marked "Game.log" in the
+  statistics). Running it again changes nothing.
+- Tests for the log parser, for matching log and telemetry and for the import, with made-up log lines.
 
 ### Changed
 
@@ -20,7 +23,13 @@ while the version is `0.x`, the project is in beta and anything may change.
   withdrawn contracts get none.
 - Statistics: the contracts key figure counts completed and probably completed contracts; contracts without
   objective data show "–" instead of "0/0".
-- Existing session databases get two new columns automatically.
+- Existing session databases get three new columns automatically.
+- Sessions are ordered by start time; "last session" is the one started last, not the highest number.
+- A contract accepted again after it ended (same mission) counts as open again.
+
+### Fixed
+
+- Frames without a valid game time (0 or time since game start) no longer produce session end times in 1970.
 
 ## [0.3.0] – 2026-12-20
 

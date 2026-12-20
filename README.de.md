@@ -159,6 +159,17 @@ Mit `Game.log`:
   ohne Ende im Log bleiben „offen bei Sitzungsende“.
 - Log und Telemetrie werden über Titel und Zeit zusammengeführt; das Spiel verwendet in beiden verschiedene IDs.
 
+**Frühere Spielläufe:** Das Spiel bewahrt die Logs früherer Läufe in `logbackups/` auf. Deren Aufträge trägst du
+einmal nach (erneutes Ausführen ändert nichts):
+
+```bash
+.venv/bin/verse-cockpit session import-log
+```
+
+Jeder Spiellauf landet in der aufgezeichneten Sitzung, mit der er sich zeitlich am meisten überschneidet; sonst
+bekommt er eine eigene Sitzung, auf der Statistik-Seite mit „Game.log“ markiert. Importierte Aufträge haben keinen
+Ertrag, weil es damals keine Kontostandsdaten gab.
+
 Ohne `Game.log` (oder für Aufträge, die dort nicht stehen) schätzt der Logger:
 - **Ergebnis** „vermutlich abgeschlossen“ heißt: Alle Ziele waren erledigt, oder der Kontostand stieg kurz nach dem
   Ende. Sonst lautet es „beendet, unklar“ (abgebrochen, abgelaufen oder nur nicht mehr verfolgt).

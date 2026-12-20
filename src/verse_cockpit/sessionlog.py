@@ -23,6 +23,7 @@ T = types_pb2
 CONTRACT_PAY_BEFORE = 10.0
 CONTRACT_PAY_AFTER = 60.0
 COMMIT_INTERVAL = 5.0
+VALID_SINCE = 1_500_000_000  # 2017: kleinere Werte sind keine Unix-Zeit
 
 OUTCOME_DONE = "vermutlich abgeschlossen"
 OUTCOME_UNCLEAR = "beendet, unklar"
@@ -45,7 +46,8 @@ CREATE TABLE IF NOT EXISTS sessions (
     ended_at REAL,
     shard TEXT,
     uec_start INTEGER,
-    uec_end INTEGER
+    uec_end INTEGER,
+    source TEXT                        -- NULL: Telemetrie; "log": aus einem alten Game.log importiert
 );
 CREATE TABLE IF NOT EXISTS balance (
     session_id INTEGER NOT NULL,
@@ -119,10 +121,10 @@ def open_db(path: Path) -> sqlite3.Connection:
     path.parent.mkdir(parents=True, exist_ok=True)
     db = sqlite3.connect(path)
     db.executescript(SCHEMA)
-    cols = {r[1] for r in db.execute("PRAGMA table_info(contracts)")}
-    for col, typ in (("log_mission_id", "TEXT"), ("log_final", "INTEGER")):  # ältere Datenbanken
-        if col not in cols:
-            db.execute(f"ALTER TABLE contracts ADD COLUMN {col} {typ}")
+    for table, col, typ in (("contracts", "log_mission_id", "TEXT"), ("contracts", "log_final", "INTEGER"),
+                            ("sessions", "source", "TEXT")):  # ältere Datenbanken
+        if col not in {r[1] for r in db.execute(f"PRAGMA table_info({table})")}:
+            db.execute(f"ALTER TABLE {table} ADD COLUMN {col} {typ}")
     return db
 
 
@@ -172,6 +174,7 @@ class SessionLogger:
         self.last_ts = 0.0
         self.last_commit = time.monotonic()
         self._log_backlog: list = []  # Log-Ereignisse vor Sitzungsbeginn
+        self.verbose = True
 
     # ---- Hilfen ------------------------------------------------------------
     def _x(self, sql: str, params: tuple = ()) -> int:
@@ -189,7 +192,9 @@ class SessionLogger:
 
     # ---- Frame-Verarbeitung -------------------------------------------------
     def feed(self, frame) -> None:
-        ts = frame.header.game_time_unix_ms / 1000 or time.time()
+        ts = frame.header.game_time_unix_ms / 1000
+        if ts < VALID_SINCE:  # manche Frames tragen keine Uhrzeit (0 oder Zeit seit Spielstart)
+            ts = time.time()
         self.last_ts = ts
         if frame.game.state != T.GAME_STATE_IN_GAME:
             return
@@ -349,19 +354,29 @@ class SessionLogger:
             self._log_ended(ev)
 
     def _log_accepted(self, ev) -> None:
-        if self.db.execute("SELECT 1 FROM contracts WHERE log_mission_id = ?", (ev.mission_id,)).fetchone():
-            return  # schon bekannt (z. B. Panel neu gestartet, Log von vorn gelesen)
-        cur = self.s.contract
-        if cur and _same_title(cur.key[1], ev.title):
-            row_mid = self.db.execute("SELECT log_mission_id FROM contracts WHERE id = ?", (cur.row,)).fetchone()[0]
-            if row_mid is None:  # Telemetrie war schneller: verfolgten Kontrakt verknüpfen
-                self.db.execute("UPDATE contracts SET log_mission_id = ?, first_seen = MIN(first_seen, ?) WHERE id = ?",
-                                (ev.mission_id, ev.ts, cur.row))
-                return
+        known = self.db.execute("SELECT id, ended_at FROM contracts WHERE log_mission_id = ?", (ev.mission_id,)).fetchone()
+        if known:  # schon bekannt (Panel neu gestartet, Log von vorn gelesen, Meldung wiederholt)
+            if known[1] is not None and ev.ts > known[1] + 1:  # nach dem Ende erneut angenommen: wieder offen
+                self.db.execute("UPDATE contracts SET ended_at = NULL, outcome = NULL, log_final = NULL, reward_estimate = 0 "
+                                "WHERE id = ?", (known[0],))
+                self.db.execute("UPDATE balance SET contract_row = NULL WHERE contract_row = ?", (known[0],))
+            return
+        # Verfolgter Kontrakt ohne Log-ID mit gleichem Titel, der nicht vor der Annahme endete:
+        # entweder war die Telemetrie schneller, oder der Auftrag wurde erst später verfolgt (Import).
+        cands = self.db.execute(
+            "SELECT id, title FROM contracts WHERE session_id = ? AND log_mission_id IS NULL AND contract_id IS NOT NULL "
+            "AND first_seen >= ? AND (ended_at IS NULL OR ended_at >= ?) ORDER BY first_seen",
+            (self.session_id, ev.ts - MATCH_WINDOW, ev.ts)).fetchall()
+        row = next((r[0] for r in cands if _same_title(r[1], ev.title)), None)
+        if row is not None:
+            self.db.execute("UPDATE contracts SET log_mission_id = ?, first_seen = MIN(first_seen, ?) WHERE id = ?",
+                            (ev.mission_id, ev.ts, row))
+            return
         self._x("""INSERT INTO contracts(session_id, title, first_seen, last_seen, uec_start, location_start, log_mission_id)
                    VALUES (?,?,?,?,?,?,?)""",
                 (self.session_id, ev.title, ev.ts, ev.ts, self.s.uec, self._loc(), ev.mission_id))
-        print(f"[session] Auftrag angenommen (Game.log): {ev.title}")
+        if self.verbose:
+            print(f"[session] Auftrag angenommen (Game.log): {ev.title}")
 
     def _log_ended(self, ev) -> None:
         r = self.db.execute("SELECT id, title, log_final, outcome FROM contracts WHERE log_mission_id = ?",
@@ -384,7 +399,7 @@ class SessionLogger:
             self.s.pending = [p for p in self.s.pending if p.row != row]
             self.db.execute("UPDATE balance SET contract_row = NULL WHERE contract_row = ?", (row,))
             self.db.execute("UPDATE contracts SET reward_estimate = 0 WHERE id = ?", (row,))
-        if old != outcome:
+        if old != outcome and self.verbose:
             print(f"[session] Auftrag beendet (Game.log, {outcome}): {title}")
 
     def _adopt_unknown_end(self, ev):
@@ -432,6 +447,57 @@ class SessionLogger:
             print(f"[session] Sitzung {sid} gespeichert")
         self.flush()
         self.db.close()
+
+
+def import_logs(db_path: Path, game_dir: str | None = None) -> int:
+    """Aufträge aus Game.log und logbackups/ nachtragen. Jeder Spiellauf wird der Telemetrie-Sitzung zugeordnet,
+    die sich zeitlich am meisten mit ihm überschneidet, sonst bekommt er eine eigene Sitzung (source = "log").
+    Mehrfaches Importieren ändert nichts (Abgleich über die MissionId)."""
+    log, source = gamelog.find_log(game_dir)
+    if log is None:
+        print(f"[import] {source}")
+        return 1
+    print(f"[import] Spielordner: {log.parent} ({source})")
+    lg = SessionLogger(db_path)
+    lg.verbose = False
+    total_new = 0
+    try:
+        for path in gamelog.all_logs(log):
+            first, last, events = gamelog.scan_file(path)
+            if not events:
+                continue
+            before = lg.db.execute("SELECT COUNT(*) FROM contracts").fetchone()[0]
+            # Sitzungsende robust bestimmen: ältere Datenbanken können ein falsches ended_at enthalten
+            hit = lg.db.execute(
+                """SELECT id, MIN(e, ?) - MAX(started_at, ?) AS overlap FROM (
+                     SELECT s.id, s.started_at, MAX(s.started_at, COALESCE(s.ended_at, 0),
+                       COALESCE((SELECT MAX(ts) FROM balance b WHERE b.session_id = s.id), 0),
+                       COALESCE((SELECT MAX(last_seen) FROM contracts c WHERE c.session_id = s.id), 0)) AS e
+                     FROM sessions s WHERE s.source IS NULL)
+                   WHERE started_at <= ? AND e >= ? ORDER BY overlap DESC LIMIT 1""",
+                (last, first, last, first)).fetchone()
+            if hit:
+                lg.session_id, target = hit[0], f"Sitzung {hit[0]} (Telemetrie)"
+            else:
+                row = lg.db.execute("SELECT id FROM sessions WHERE source = 'log' AND started_at = ?", (first,)).fetchone()
+                lg.session_id = row[0] if row else lg._x(
+                    "INSERT INTO sessions(started_at, ended_at, source) VALUES (?,?,'log')", (first, last))
+                target = f"Sitzung {lg.session_id} (Game.log)"
+            lg.last_ts = last
+            for ev in events:
+                lg.feed_log(ev)
+            if not hit:  # Spiellauf vorbei: was hier nicht endete, war bei Spielende offen
+                lg.db.execute(f"UPDATE contracts SET outcome = ? WHERE session_id = ? AND ended_at IS NULL "
+                              f"AND (outcome IS NULL OR outcome NOT IN {_FINAL_SQL})", (OUTCOME_OPEN, lg.session_id))
+            new = lg.db.execute("SELECT COUNT(*) FROM contracts").fetchone()[0] - before
+            total_new += new
+            accepted = sum(e.kind == "accepted" for e in events)
+            print(f"[import] {path.name}: {accepted} angenommen, {new} neu → {target}")
+        lg.db.commit()
+    finally:
+        lg.db.close()
+    print(f"[import] fertig: {total_new} Aufträge neu in {db_path}")
+    return 0
 
 
 def start_gamelog(logger: "SessionLogger", game_dir: str | None = None):
