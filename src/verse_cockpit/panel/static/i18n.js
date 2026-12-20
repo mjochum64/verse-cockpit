@@ -39,7 +39,7 @@ const I18N = {
     "st.deployed": "ausgefahren", "st.retracted": "eingefahren", "st.deploying": "fährt aus …", "st.retracting": "fährt ein …",
     "st.on": "an", "st.off": "aus", "st.open": "offen", "st.closed": "zu", "st.locked": "verriegelt", "st.unlocked": "entriegelt",
     "st.spooling_suffix": " (spoolt)", "st.spooling": "spoolt …", "st.active": "aktiv", "st.inactive": "inaktiv",
-    "st.na": "n. v.", "st.current": "aktuell: {m}",
+    "st.na": "n. v.", "st.current": "aktuell: {m}", "st.ready": "bereit", "st.standby": "Standby",
 
     // Ergebnisse von Aktionen
     "res.ok": "ausgelöst", "res.rate_limited": "zu schnell", "res.map_inactive": "hier nicht verfügbar",
@@ -162,7 +162,7 @@ const I18N = {
     "st.deployed": "deployed", "st.retracted": "retracted", "st.deploying": "deploying …", "st.retracting": "retracting …",
     "st.on": "on", "st.off": "off", "st.open": "open", "st.closed": "closed", "st.locked": "locked", "st.unlocked": "unlocked",
     "st.spooling_suffix": " (spooling)", "st.spooling": "spooling …", "st.active": "active", "st.inactive": "inactive",
-    "st.na": "n/a", "st.current": "current: {m}",
+    "st.na": "n/a", "st.current": "current: {m}", "st.ready": "ready", "st.standby": "standby",
 
     "res.ok": "triggered", "res.rate_limited": "too fast", "res.map_inactive": "not available here",
     "res.filtered": "blocked by the game", "res.unknown_action": "unknown / not allowed",

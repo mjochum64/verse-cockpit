@@ -9,6 +9,24 @@ while the version is `0.x`, the project is in beta and anything may change.
 
 - README: tips for a second monitor versus a phone or tablet (the game captures the mouse while it has focus).
 - README: Windows is no longer listed as untested; a tester confirmed it with the game and the panel on a tablet.
+- The panel log shows the time of each sent action.
+- The mock behaves like the game here: hydrogen 0 with thrusters off, `power.engines` 2 s late, spool in IDLE.
+
+### Fixed
+
+Found in a recorded test flight with the real game:
+
+- **False hydrogen alarm:** with the thrusters off (after boarding, or switched off) the game reports hydrogen as 0.
+  The panel now shows "–" for hydrogen and keeps the alarm quiet until the thrusters run.
+- **Thrusters status:** the game reports `power.engines` about 2 s after switching the thrusters on, so the panel said
+  "no change reported". The status now follows the `THR` warning light, which changes at once.
+- **Flight Ready status:** a ship you just boarded often has its power plant on and everything else off. The button now
+  shows off, standby or ready, so pressing it is confirmed (new status `flight_ready` in `config/panel.toml`).
+- **Quantum spool and calibration bars:** the game runs them while the state is still IDLE; ALIGNING lasts well under
+  a second. The bars now show whenever the quantum drive spools up.
+- **Quantum arrival alarm** no longer fires for jumps that are shorter than the warning time.
+- **Radar altitude in space:** the game sends the largest float value; the panel shows "–" instead of a 39-digit number.
+- **Replay:** recordings with that value could not be played back with `mock --replay`.
 
 ## [0.5.0] – 2026-12-20
 

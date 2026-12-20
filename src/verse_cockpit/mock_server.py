@@ -70,6 +70,7 @@ class Sim:
         self.coupled = True
         self.weapons_on = True
         self.engines_on = True
+        self.engines_at = -10.0  # Zeitpunkt des letzten Schaltens der Triebwerke
         self.vtol = False
         self.master_mode = MM.VEHICLE_MASTER_MODE_NAVIGATION
         self.mode_switch_at = 0.0
@@ -90,6 +91,7 @@ class Sim:
             "v_power_toggle_weapons": "weapons_on", "v_power_toggle_thrusters": "engines_on",
             "v_ifcs_vector_decoupling_toggle": "coupled", "v_vtol_toggle": "vtol",
         }
+        before = self.engines_on
         if name in toggles:
             setattr(self, toggles[name], not getattr(self, toggles[name]))
         elif name.startswith("v_power_set_") and name.rsplit("_", 2)[-2] in ("thrusters", "shields", "weapons"):
@@ -104,6 +106,8 @@ class Sim:
             self._set_mode(MM.VEHICLE_MASTER_MODE_SCM)
         elif name == "v_master_mode_set_nav":
             self._set_mode(MM.VEHICLE_MASTER_MODE_NAVIGATION)
+        if self.engines_on != before:
+            self.engines_at = self.elapsed()
 
     def _set_mode(self, mode: int) -> None:
         if mode != self.master_mode:
@@ -231,12 +235,15 @@ class Sim:
         for field in ("pwr", "wpn", "thr", "cool", "qdrv", "radr", "prox", "hit", "misl"):
             setattr(v.annunciators, field, A.ANNUNCIATOR_STATE_NOMINAL)
         v.annunciators.shld = A.ANNUNCIATOR_STATE_NOMINAL if self.shields_on else A.ANNUNCIATOR_STATE_OFF
+        v.annunciators.thr = A.ANNUNCIATOR_STATE_NOMINAL if self.engines_on else A.ANNUNCIATOR_STATE_OFF
         if 40 < now % 90 < 44:
             v.annunciators.misl = A.ANNUNCIATOR_STATE_MAJOR_FLASHING
 
         p = v.power
         p.powerplants = p.coolers = p.life_support = True
-        p.engines, p.weapons = self.engines_on, self.weapons_on
+        # wie im Spiel (Testflug 2026-12-20): power.engines meldet „an“ erst etwa 2 s nach dem Einschalten, THR sofort
+        p.engines = self.engines_on and now - self.engines_at >= 2.0
+        p.weapons = self.weapons_on
         p.gravity_generators = p.sensors = True
         p.shield_generators = p.shield_emitters = self.shields_on
         v.shields.level = 0.92 if self.shields_on else 0.0
@@ -247,12 +254,15 @@ class Sim:
 
         cycle = now % 70
         q = v.quantum_travel
-        if cycle < 20:
+        # wie im Spiel: Spool (≈ 6 s) und Kalibrierung (≈ 6 s) laufen im Zustand IDLE, ALIGNING nur kurz vor dem Sprung
+        if cycle < 27:
             q.state = QT.QUANTUM_TRAVEL_STATE_IDLE
+            if cycle >= 15:
+                q.spool_ratio = min(1.0, (cycle - 15) / 6)
+                q.calibration_ratio = max(0.0, min(1.0, (cycle - 21) / 6))
         elif cycle < 28:
             q.state = QT.QUANTUM_TRAVEL_STATE_ALIGNING
-            q.spool_ratio = min(1.0, (cycle - 20) / 5)
-            q.calibration_ratio = min(1.0, (cycle - 20) / 8)
+            q.spool_ratio = q.calibration_ratio = 1.0
         elif cycle < 60:
             q.state = QT.QUANTUM_TRAVEL_STATE_TRAVELING
             q.spool_ratio = q.calibration_ratio = 1.0
@@ -280,7 +290,8 @@ class Sim:
         ins = fl.instruments
         traveling = q.state == QT.QUANTUM_TRAVEL_STATE_TRAVELING
         ins.speed = 2.0e8 if traveling else max(0.0, 180 + 60 * math.sin(now / 9))
-        ins.hydrogen_fuel = max(0.0, 0.95 - now / 3000)
+        # wie im Spiel: bei abgeschalteten Triebwerken meldet es Wasserstoff 0
+        ins.hydrogen_fuel = max(0.0, 0.95 - now / 3000) if self.engines_on else 0.0
         ins.quantum_fuel = max(0.0, 0.8 - now / 6000)
         g = 1.0 + abs(math.sin(now / 4)) * 2.5
         self.gmeter_peak = max(self.gmeter_peak, g)

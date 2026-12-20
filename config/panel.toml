@@ -7,6 +7,7 @@
 # key     : optionale Taste (wirkt nur, solange das Panel-Fenster den Fokus hat)
 # status  : optionale Statusanzeige aus der Telemetrie:
 #           gear, vtol, transformation, lights, doors_open, doors_locked, quantum,
+#           flight_ready (aus / Standby = Reaktor an, Triebwerke aus / bereit),
 #           master_mode (zeigt Modus) bzw. master_mode:<NAVIGATION|SCM|STEALTH> (grün, wenn genau dieser aktiv),
 #           power.<powerplants|engines|weapons|coolers|life_support|gravity_generators|sensors|shield_generators|shield_emitters>,
 #           ifcs.<coupled|esp|gravity_compensation|g_safe|cruise_mode|speed_limiter|proximity_assist|stability|core|...>
@@ -25,7 +26,7 @@ action = "v_flightready"
 tab = "flight"
 label = "Flight Ready"
 key = "f"
-status = "power.powerplants"
+status = "flight_ready"
 
 [[favorite]]
 action = "v_toggle_landing_system"

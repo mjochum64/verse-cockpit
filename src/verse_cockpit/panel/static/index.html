@@ -241,7 +241,27 @@ const STATUS = {
   doors_locked: (f) => { const s = short(vs(f)?.doors?.lock_state, "DOOR_LOCK_STATE_"); return s ? (s === "LOCKED" ? [t("st.locked"), "on"] : [t("st.unlocked"), "off"]) : null; },
   master_mode: (f) => { const m = vs(f)?.master_mode; if (!m) return null; const s = short(m.mode, "VEHICLE_MASTER_MODE_"); return [s + (m.spooled ? "" : t("st.spooling_suffix")), m.spooled ? "on" : "mid"]; },
   quantum: (f) => { const s = short(vs(f)?.quantum_travel?.state, "QUANTUM_TRAVEL_STATE_"); return s ? [s, s === "TRAVELING" ? "on" : ""] : null; },
+  // Flight Ready: Reaktor an, aber Triebwerke aus = Standby (so steht ein Schiff nach dem Einsteigen oft da)
+  flight_ready: (f) => { const v = vs(f); if (!v) return null;
+    if (!v.power?.powerplants || powerUncertain(f)) return [t("st.off"), "off"];
+    return thrustersOn(v) ? [t("st.ready"), "on"] : [t("st.standby"), "mid"]; },
 };
+// Triebwerke: Das Warnlicht THR folgt dem Schalten sofort, power.engines im Spiel erst etwa 2 s später
+// (Testflug 2026-12-20). Ohne Warnlicht gilt power.engines.
+function thrustersOn(v) {
+  const thr = short(v?.annunciators?.thr, "ANNUNCIATOR_STATE_");
+  if (thr && thr !== "UNSPECIFIED") return thr !== "OFF";
+  return v?.power ? !!v.power.engines : true;
+}
+// Radarhöhe: Ohne Boden in Reichweite (im All) meldet das Spiel den größten Float-Wert (3,4·10³⁸) – dann keine Angabe.
+const radarAlt = (ins) => (ins.radar_altitude !== undefined && Math.abs(ins.radar_altitude) < 1e30 ? ins.radar_altitude : undefined);
+// Wasserstoff meldet das Spiel bei abgeschalteten Triebwerken als 0 – dann ist der Wert unbekannt, nicht leer.
+const hydrogen = (v) => (thrustersOn(v) ? num(v?.flight?.instruments?.hydrogen_fuel) : null);
+// Quantum-Antrieb fährt hoch: Spool und Kalibrierung laufen im Spiel im Zustand IDLE, ALIGNING dauert nur Sekundenbruchteile
+function qtSpooling(q) {
+  const s = short(q?.state, "QUANTUM_TRAVEL_STATE_");
+  return s === "ALIGNING" || (s === "IDLE" && (Number(q.spool_ratio) || 0) + (Number(q.calibration_ratio) || 0) > 0);
+}
 // Direkt nach dem Einsteigen kann das Kraftwerk noch „an“ melden, während das Warnlicht PWR schon „aus“ zeigt.
 // Dann gilt das Warnlicht, und ein Umschalten wird nie gesendet (es könnte ein laufendes Schiff ausschalten).
 function powerUncertain(f) {
@@ -254,6 +274,7 @@ function statusOf(src, f) {
   if (src.startsWith("master_mode:")) { const m = vs(f)?.master_mode; if (!m) return null; const want = src.slice(12).toUpperCase(), cur = short(m.mode, "VEHICLE_MASTER_MODE_");
     return cur === want ? [m.spooled ? t("st.active") : t("st.spooling"), m.spooled ? "on" : "mid"] : [t("st.current", { m: cur }), "off"]; }
   if (src === "power.powerplants" && powerUncertain(f)) return [t("st.off"), "off"];
+  if (src === "power.engines") { const v = vs(f); return v ? (thrustersOn(v) ? [t("st.on"), "on"] : [t("st.off"), "off"]) : null; }
   if (src.startsWith("power.")) { const p = vs(f)?.power; if (!p) return null; return p[src.slice(6)] ? [t("st.on"), "on"] : [t("st.off"), "off"]; }
   if (src.startsWith("ifcs.")) { const a = vs(f)?.flight?.settings?.["ifcs_" + src.slice(5)]; if (!a) return null; return a.active ? [t("st.active"), "on"] : [a.enabled ? t("st.inactive") : t("st.na"), "off"]; }
   return ["? " + src, ""];
@@ -531,7 +552,7 @@ function renderFlight(f) {
     <div class="fl-tiles">
       ${tile(t("v.heading"), (hdg === null ? "–" : Math.round(hdg) + "°") + compass)}
       ${tile(t("fl.altitude"), fix(ins.altitude, 0), "m")}
-      ${tile(t("fl.radar"), fix(ins.radar_altitude, 0), "m")}
+      ${tile(t("fl.radar"), fix(radarAlt(ins), 0), "m")}
       ${tile(t("v.vsi"), vsiArrow + fix(vsi, 1), "m/s")}
       ${tile(t("fl.g"), fix(ins.g_meter?.current, 1), ins.g_meter ? `(${fix(ins.g_meter.max, 1)})` : "")}
       ${tile(t("v.master_mode"), esc(mm?.[0] ?? "–"), "", mm?.[1])}
@@ -540,7 +561,7 @@ function renderFlight(f) {
       ${tile(t("fl.decoupled"), esc(statusOf("ifcs.coupled", f)?.[0] ?? "–"), "", "word " + (statusOf("ifcs.coupled", f)?.[1] || ""))}
     </div>
     <div class="meters">
-      ${bar(t("v.hydrogen"), num(ins.hydrogen_fuel))}
+      ${bar(t("v.hydrogen"), hydrogen(v))}
       ${bar(t("v.boost") + (ins.boost?.critical ? t("v.critical") : ""), ins.boost ? num(ins.boost.reserves) : null)}
     </div>`;
 }
@@ -552,12 +573,14 @@ function renderQuantum(f) {
   if (!v) { box.innerHTML = `<div class="fl-empty">${esc(t("empty.vehicle"))}</div>`; return; }
   const q = v.quantum_travel, ins = v.flight?.instruments || {};
   if (!q) { box.innerHTML = `<div class="fl-empty">${esc(t("q.none"))}</div>`; return; }
-  const qs = short(q.state, "QUANTUM_TRAVEL_STATE_"), aligning = qs === "ALIGNING";
-  const cls = qs === "TRAVELING" ? "on" : aligning ? "mid" : "";
-  // große Zahl je nach Phase: Ankunftszeit im Sprung, Spool-Fortschritt beim Ausrichten, sonst der Zustand
+  const qs = short(q.state, "QUANTUM_TRAVEL_STATE_"), spooling = qtSpooling(q);
+  const sp = Number(q.spool_ratio) || 0, cal = Number(q.calibration_ratio) || 0;
+  const cls = qs === "TRAVELING" ? "on" : spooling ? "mid" : "";
+  // große Zahl je nach Phase: Ankunftszeit im Sprung, beim Hochfahren erst Spool, dann Kalibrierung, sonst der Zustand
+  const phase = spooling && sp < 1 ? ["q.spool", sp] : spooling && cal < 1 ? ["q.calib", cal] : null;
   const big = qs === "TRAVELING" && q.eta_seconds !== undefined ? fmtDur(q.eta_seconds)
-    : aligning && q.spool_ratio !== undefined ? Math.round(q.spool_ratio * 100) + "<span class=\"unit\">%</span>" : esc(qs || "–");
-  const bigLabel = qs === "TRAVELING" ? t("q.eta") : aligning ? t("q.spool") : t("q.state");
+    : phase ? Math.round(phase[1] * 100) + "<span class=\"unit\">%</span>" : esc(qs || "–");
+  const bigLabel = qs === "TRAVELING" ? t("q.eta") : phase ? t(phase[0]) : t("q.state");
   box.innerHTML = `
     <div class="fl-speed">
       <div><span class="num">${big}</span></div>
@@ -570,10 +593,10 @@ function renderQuantum(f) {
       ${tile(t("q.dest"), esc(q.destination?.display_name ?? "–"), "", "wrap", "w3")}
     </div>
     <div class="meters">
-      ${bar(t("q.spool"), aligning ? num(q.spool_ratio) : null, aligning ? null : "–", false, true)}
-      ${bar(t("q.calib"), aligning ? num(q.calibration_ratio) : null, aligning ? null : "–", false, true)}
+      ${bar(t("q.spool"), spooling ? num(q.spool_ratio) : null, spooling ? null : "–", false, true)}
+      ${bar(t("q.calib"), spooling ? num(q.calibration_ratio) : null, spooling ? null : "–", false, true)}
       ${bar(t("v.quantum_fuel"), num(ins.quantum_fuel))}
-      ${bar(t("v.hydrogen"), num(ins.hydrogen_fuel))}
+      ${bar(t("v.hydrogen"), hydrogen(v))}
     </div>`;
 }
 
@@ -675,7 +698,7 @@ function renderFrame() {
       <div class="kv">
         <span class="k">${t("v.speed")}</span><span class="v big">${ins.speed !== undefined ? Math.round(ins.speed) + " m/s" : "–"}</span>
         <span class="k">${t("v.heading")}</span><span class="v">${ins.heading !== undefined ? Math.round(ins.heading) + "°" : "–"}</span>
-        <span class="k">${t("v.altitude")}</span><span class="v">${ins.altitude !== undefined ? Math.round(ins.altitude) + " m" : "–"} / ${ins.radar_altitude !== undefined ? Math.round(ins.radar_altitude) + " m" : "–"}</span>
+        <span class="k">${t("v.altitude")}</span><span class="v">${ins.altitude !== undefined ? Math.round(ins.altitude) + " m" : "–"} / ${radarAlt(ins) !== undefined ? Math.round(radarAlt(ins)) + " m" : "–"}</span>
         <span class="k">${t("v.vsi")}</span><span class="v">${ins.vertical_speed_indicator !== undefined ? Number(ins.vertical_speed_indicator).toFixed(1) + " m/s" : "–"}</span>
         <span class="k">${t("v.g")}</span><span class="v">${ins.g_meter ? Number(ins.g_meter.current).toFixed(1) + " (" + Number(ins.g_meter.max).toFixed(1) + ")" : "–"}</span>
         <span class="k">${t("v.master_mode")}</span><span class="v">${statusOf("master_mode", f)?.[0] ?? "–"}</span>
@@ -684,7 +707,7 @@ function renderFrame() {
         ${faces ? `<span class="k">${t("v.faces")}</span><span class="v">${faces}</span>` : ""}
       </div>
       <div class="meters">
-        ${bar(t("v.hydrogen"), num(ins.hydrogen_fuel))}
+        ${bar(t("v.hydrogen"), hydrogen(v))}
         ${bar(t("v.quantum_fuel"), num(ins.quantum_fuel))}
         ${bar(t("v.hull"), num(v.health))}
         ${bar(t("v.shields"), sh ? num(sh.level) : null)}
@@ -699,7 +722,7 @@ function renderFrame() {
         <span class="k">${t("q.dest")}</span><span class="v">${esc(q.destination?.display_name ?? "–")}</span>
         <span class="k">${t("q.eta")}</span><span class="v big">${q.eta_seconds !== undefined ? fmtDur(q.eta_seconds) : "–"}</span>
         <span class="k">${t("q.dist")}</span><span class="v">${fmtDist(num(q.remaining_distance_m))}</span>
-      </div>` + (qs === "ALIGNING" ? `<div class="meters">${bar(t("q.spool"), num(q.spool_ratio), null, false, true)}${bar(t("q.calib"), num(q.calibration_ratio), null, false, true)}</div>` : "");
+      </div>` + (qtSpooling(q) ? `<div class="meters">${bar(t("q.spool"), num(q.spool_ratio), null, false, true)}${bar(t("q.calib"), num(q.calibration_ratio), null, false, true)}</div>` : "");
     }
     const a = v.annunciators;
     $("ann").innerHTML = a ? ["pwr", "wpn", "thr", "shld", "cool", "qdrv", "radr", "prox", "hit", "misl"]
@@ -793,7 +816,8 @@ function checkAlarms(f) {
   }
   if (!v) return;
   const ins = v.flight?.instruments || {}, a = v.annunciators || {};
-  low("hydrogen", ins.hydrogen_fuel === undefined ? null : ins.hydrogen_fuel * 100, c.hydrogen, 5);
+  const h2 = hydrogen(v);
+  low("hydrogen", h2 === null ? null : h2 * 100, c.hydrogen, 5);  // Triebwerke aus: Wert unbekannt, Alarm wartet
   low("quantum_fuel", ins.quantum_fuel === undefined ? null : ins.quantum_fuel * 100, c.quantum_fuel, 5);
   const shieldsOff = short(a.shld, "ANNUNCIATOR_STATE_") === "OFF" || v.power?.shield_generators === false;
   if (shieldsOff) alarmState.shields = "idle";
@@ -802,9 +826,13 @@ function checkAlarms(f) {
   if (c.missile && missile && !alarmState.missile) raiseAlarm("missile");
   alarmState.missile = missile;
   const q = v.quantum_travel, traveling = short(q?.state, "QUANTUM_TRAVEL_STATE_") === "TRAVELING";
-  if (!traveling) alarmState.qt = false;
-  else if (c.quantum_arrival && q.eta_seconds !== undefined && q.eta_seconds > 0 && q.eta_seconds <= c.quantum_arrival && !alarmState.qt) {
-    alarmState.qt = true; raiseAlarm("quantum_arrival", { s: Math.round(q.eta_seconds) });
+  // nur bei Sprüngen, die länger als die Vorwarnzeit dauern (kurze Sprünge von < 1 s gibt es im Spiel auch)
+  if (!traveling) { alarmState.qt = false; alarmState.qtFar = false; }
+  else if (c.quantum_arrival && q.eta_seconds !== undefined) {
+    if (q.eta_seconds > c.quantum_arrival) alarmState.qtFar = true;
+    else if (q.eta_seconds > 0 && alarmState.qtFar && !alarmState.qt) {
+      alarmState.qt = true; raiseAlarm("quantum_arrival", { s: Math.round(q.eta_seconds) });
+    }
   }
 }
 
