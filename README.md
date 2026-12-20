@@ -35,8 +35,8 @@ Unofficial tools for the local **Star Citizen telemetry API** (`GameTelemetrySer
   Proton version or a graphics setting) and compare runs.
 - Helpers: `check`, `actions`, `trigger`, `record`, and a **mock server** for testing without the game.
 
-**Status:** a hobby project. It has been used with the real game on Linux (Proton). Windows and macOS hosts are
-untested. The schema can change with every game patch, which can break the tools until the files in `proto/` are
+**Status:** a hobby project. It has been used with the real game on Linux (Proton) and, by a tester, on Windows,
+both with the panel on a tablet. macOS hosts are untested. The schema can change with every game patch, which can break the tools until the files in `proto/` are
 updated.
 
 ## Requirements
@@ -58,7 +58,7 @@ python3 -m venv .venv
 cp .env.example .env      # then put your passphrase into .env
 ```
 
-Windows (PowerShell; installation tested in CI, not yet with the game):
+Windows (PowerShell):
 
 ```powershell
 git clone https://github.com/mjochum64/verse-cockpit.git verse-cockpit
@@ -156,6 +156,17 @@ the address, so `http://<address>:8080/#flight` opens the flight tab directly. E
 bars. The panel cannot keep the screen awake (browsers allow that only over HTTPS), so raise the screen timeout in the
 Android display settings. The layout was tested on a 10.3" tablet in landscape (1920 × 1200). Add `?size` to the
 address (`…:8080/?size#flight`) to show the size the browser reports, which helps if something does not fit.
+
+**Second monitor or tablet?** On the gaming PC itself, Star Citizen keeps the mouse captured while it has focus, so
+reaching a panel on a second monitor means pressing Esc (or Alt+Tab) first and clicking back into the game afterwards.
+The panel cannot change that. Better options:
+
+- **Use a phone or tablet.** Tapping it does not take focus away from the game, and the actions still arrive, because
+  they go through the telemetry API, not through mouse or keyboard. An old phone next to the keyboard is enough.
+- **If it has to be the second monitor,** set the game's display mode to **Borderless** instead of Fullscreen. The game
+  is then not minimized when you click the other monitor, but you still have to click back into it to fly.
+- **Bind frequent actions to keys** or your joystick in the game and use the panel for the rest. Its status displays
+  also follow actions you trigger in the game.
 
 **Language:** if you don't choose a language, the panel follows the browser language (German for `de*`, otherwise
 English). The **DE | EN** switch at the top right overrides it and is stored in the browser. Names from the game

@@ -3,6 +3,13 @@
 All notable changes to this project are documented here. Versions follow [Semantic Versioning](https://semver.org/);
 while the version is `0.x`, the project is in beta and anything may change.
 
+## [Unreleased]
+
+### Changed
+
+- README: tips for a second monitor versus a phone or tablet (the game captures the mouse while it has focus).
+- README: Windows is no longer listed as untested; a tester confirmed it with the game and the panel on a tablet.
+
 ## [0.5.0] – 2026-12-20
 
 Alarms in the panel and a friendlier first start.
@@ -209,6 +216,7 @@ First public release (beta).
 - The panel uses plain HTTP; use it only on a home network you trust.
 - Command-line output is in German.
 
+[Unreleased]: https://github.com/mjochum64/verse-cockpit/compare/v0.5.0...HEAD
 [0.5.0]: https://github.com/mjochum64/verse-cockpit/releases/tag/v0.5.0
 [0.4.1]: https://github.com/mjochum64/verse-cockpit/releases/tag/v0.4.1
 [0.4.0]: https://github.com/mjochum64/verse-cockpit/releases/tag/v0.4.0
