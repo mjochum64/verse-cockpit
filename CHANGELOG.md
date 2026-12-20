@@ -1,9 +1,16 @@
 # Changelog
 
-All notable changes to this project are documented here. Versions follow [Semantic Versioning](https://semver.org/);
-while the version is `0.x`, the project is in beta and anything may change.
+All notable changes to this project are documented here. Versions follow [Semantic Versioning](https://semver.org/).
+From 1.0.0 on, an incompatible change to the commands, `config/panel.toml` or the stored data raises the major
+version; support for a new game patch (new files in `proto/`) raises the minor version.
 
-## [Unreleased]
+## [1.0.0] – 2026-12-20
+
+First stable release. The cockpit panel, the session and performance loggers and the Game.log contract outcomes have
+been used with the real game on Linux (Proton) and Windows, with the panel on a tablet. This release reorganises the
+panel tabs.
+
+**Compatible with:** Star Citizen Alpha 5.0.0, SDK release `sc-5.0.4`, schema `sc.game.telemetry.v1` (unchanged).
 
 ### Added
 
@@ -21,6 +28,20 @@ while the version is `0.x`, the project is in beta and anything may change.
   with your location and the next contract objective. **On foot** replaces **Pilot** and adds vitals. Old addresses
   (`#quantum`, `#pilot`) and the tab names `quantum` and `pilot` in `config/panel.toml` still work.
 - Default favorites: ATC request and docking moved to the flight tab; VTOL and "reset peak G" are only in the overview.
+
+### Confirmed
+
+- New tab layout seen on the Android tablet (Lenovo Tab M10); the on-foot tab was corrected after that check so the
+  emotes use the full screen height.
+- Tests pass on Linux and Windows in CI.
+
+### Known limitations
+
+- Emotes and player actions may be refused by the game while you sit in a seat ("does not fit the situation").
+- The missile warning alarm has not been seen in a real fight yet.
+- macOS as game host and the iPad as panel are untested.
+- If you use your own `config/panel.toml`, its favorites keep their tabs (`quantum` → flight, `pilot` → on foot); copy
+  the new on-foot favorites from the repository version if you want them.
 
 ## [0.5.1] – 2026-12-20
 
@@ -269,7 +290,7 @@ First public release (beta).
 - The panel uses plain HTTP; use it only on a home network you trust.
 - Command-line output is in German.
 
-[Unreleased]: https://github.com/mjochum64/verse-cockpit/compare/v0.5.1...HEAD
+[1.0.0]: https://github.com/mjochum64/verse-cockpit/releases/tag/v1.0.0
 [0.5.1]: https://github.com/mjochum64/verse-cockpit/releases/tag/v0.5.1
 [0.5.0]: https://github.com/mjochum64/verse-cockpit/releases/tag/v0.5.0
 [0.4.1]: https://github.com/mjochum64/verse-cockpit/releases/tag/v0.4.1
