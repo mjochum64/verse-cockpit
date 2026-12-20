@@ -3,7 +3,11 @@
 All notable changes to this project are documented here. Versions follow [Semantic Versioning](https://semver.org/);
 while the version is `0.x`, the project is in beta and anything may change.
 
-## [Unreleased]
+## [0.5.0] – 2026-12-20
+
+Alarms in the panel and a friendlier first start.
+
+**Compatible with:** Star Citizen Alpha 5.0.0, SDK release `sc-5.0.4`, schema `sc.game.telemetry.v1` (unchanged).
 
 ### Added
 
@@ -19,6 +23,18 @@ while the version is `0.x`, the project is in beta and anything may change.
   setup (stubs, passphrase) instead of an argparse error.
 - Missing stubs give a one-line hint with the command to run instead of a Python traceback; `-h` works without them.
 - README: installing from the release ZIP without git.
+- `.gitignore` excludes editor swap and backup files.
+
+### Confirmed
+
+- Alarms checked on an Android tablet (Lenovo Tab M10, Chrome).
+- Tests pass on Linux and Windows in CI.
+
+### Known limitations
+
+- The missile warning alarm relies on the game's `MISL` warning light; it was not yet seen in a real fight.
+- Thresholds are defaults; tell us if an alarm comes too early, too late or too often.
+- Voice output uses the browser's speech engine; voice and quality depend on the device.
 
 ## [0.4.1] – 2026-12-20
 
@@ -193,7 +209,7 @@ First public release (beta).
 - The panel uses plain HTTP; use it only on a home network you trust.
 - Command-line output is in German.
 
-[Unreleased]: https://github.com/mjochum64/verse-cockpit/compare/v0.4.1...HEAD
+[0.5.0]: https://github.com/mjochum64/verse-cockpit/releases/tag/v0.5.0
 [0.4.1]: https://github.com/mjochum64/verse-cockpit/releases/tag/v0.4.1
 [0.4.0]: https://github.com/mjochum64/verse-cockpit/releases/tag/v0.4.0
 [0.3.0]: https://github.com/mjochum64/verse-cockpit/releases/tag/v0.3.0
