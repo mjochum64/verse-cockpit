@@ -13,6 +13,13 @@ while the version is `0.x`, the project is in beta and anything may change.
 - **Alarm** switch in the panel header (🔔/🔕): off, sound, or sound and voice, stored per device; plays a test sound.
 - `[alarms]` section in `config/panel.toml` with the thresholds.
 
+### Changed
+
+- `verse-cockpit` without a command shows a short overview of the main commands and what is still missing in the
+  setup (stubs, passphrase) instead of an argparse error.
+- Missing stubs give a one-line hint with the command to run instead of a Python traceback; `-h` works without them.
+- README: installing from the release ZIP without git.
+
 ## [0.4.1] – 2026-12-20
 
 Windows fix and automated tests on Linux and Windows.

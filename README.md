@@ -58,7 +58,7 @@ python3 -m venv .venv
 cp .env.example .env      # then put your passphrase into .env
 ```
 
-Windows (PowerShell, untested):
+Windows (PowerShell; installation tested in CI, not yet with the game):
 
 ```powershell
 git clone https://github.com/mjochum64/verse-cockpit.git verse-cockpit
@@ -69,7 +69,11 @@ py -m venv .venv
 copy .env.example .env
 ```
 
-On Windows, use `.venv\Scripts\verse-cockpit` wherever this README says `.venv/bin/verse-cockpit`.
+Without git you can download the source ZIP of a release, unpack it and run the same commands from the `venv`
+step on, inside the unpacked folder.
+
+On Windows, use `.venv\Scripts\verse-cockpit` wherever this README says `.venv/bin/verse-cockpit`. Called without
+a command, `verse-cockpit` lists the most important commands and what is still missing in the setup.
 
 In the game, open **Options → Comms, FOIP, VR & Head Tracking** and scroll to the end:
 
