@@ -1,0 +1,146 @@
+"""Panel gegen den Mock-Server: Kopplung, Zugriffsschutz, WebSocket-Protokoll und Aktionen."""
+from __future__ import annotations
+
+import asyncio
+import json
+import time
+
+import aiohttp
+
+from conftest import PANEL_TOKEN
+
+COOKIE = "sc_panel_auth"
+
+
+def run(coro):
+    return asyncio.run(coro)
+
+
+def session(authed: bool) -> aiohttp.ClientSession:
+    jar = aiohttp.CookieJar(unsafe=True)
+    if authed:
+        jar.update_cookies({COOKIE: PANEL_TOKEN})
+    return aiohttp.ClientSession(cookie_jar=jar)
+
+
+async def open_ws(s: aiohttp.ClientSession, stack):
+    return await s.ws_connect(stack.url.replace("http", "ws") + "/ws", headers={"Origin": stack.url})
+
+
+async def next_msg(ws, kind: str, timeout: float = 10, cond=lambda m: True) -> dict:
+    end = time.monotonic() + timeout
+    while time.monotonic() < end:
+        msg = await ws.receive(timeout=max(0.1, end - time.monotonic()))
+        if msg.type != aiohttp.WSMsgType.TEXT:
+            raise AssertionError(f"WebSocket: {msg.type}")
+        data = json.loads(msg.data)
+        if data.get("type") == kind and cond(data):
+            return data
+    raise TimeoutError(kind)
+
+
+def test_unpaired_device_sees_only_pairing(stack):
+    async def go():
+        async with session(False) as s:
+            html = await (await s.get(stack.url + "/")).text()
+            assert 'data-i18n="pair.title"' in html
+            assert (await s.get(stack.url + "/session")).status == 401
+            assert (await s.get(stack.url + "/api/stats/sessions")).status == 401
+            assert (await s.get(stack.url + "/i18n.js")).status == 200  # die Kopplungsseite braucht die Texte
+            try:
+                await open_ws(s, stack)
+            except aiohttp.WSServerHandshakeError as err:
+                assert err.status == 403
+            else:
+                raise AssertionError("WebSocket ohne Kopplung angenommen")
+    run(go())
+
+
+def test_foreign_origin_is_rejected(stack):
+    async def go():
+        async with session(True) as s:
+            r = await s.post(stack.url + "/pair/start", headers={"Origin": "http://evil.example"})
+            assert r.status == 403
+            try:
+                await s.ws_connect(stack.url.replace("http", "ws") + "/ws", headers={"Origin": "http://evil.example"})
+            except aiohttp.WSServerHandshakeError as err:
+                assert err.status == 403
+            else:
+                raise AssertionError("WebSocket mit fremdem Origin angenommen")
+    run(go())
+
+
+def test_token_url_sets_cookie(stack):
+    async def go():
+        async with session(False) as s:
+            r = await s.get(stack.url + f"/?token={PANEL_TOKEN}", allow_redirects=False)
+            assert r.status == 303 and r.headers["Location"] == "/"
+            assert COOKIE in r.cookies
+    run(go())
+
+
+def test_pairing_with_pin(stack):
+    async def go():
+        async with session(False) as s:
+            assert (await (await s.post(stack.url + "/pair/start")).json())["ok"]
+            pin = stack.panel.wait_for(r"PIN für [^:]*:\s+(\d{3} \d{3})").group(1).replace(" ", "")
+            wrong = "000000" if pin != "000000" else "111111"
+            r = await s.post(stack.url + "/pair/confirm", json={"pin": wrong})
+            assert r.status == 400 and await r.json() == {"ok": False, "code": "pin_wrong", "remaining": 4}
+            r = await s.post(stack.url + "/pair/confirm", json={"pin": pin})
+            assert (await r.json())["code"] == "too_fast"  # Mindestabstand zwischen zwei Versuchen
+            await asyncio.sleep(1.1)
+            r = await s.post(stack.url + "/pair/confirm", json={"pin": pin[:3] + " " + pin[3:]})
+            assert r.status == 200 and await r.json() == {"ok": True, "code": "ok"}
+            assert (await s.get(stack.url + "/session")).status == 200
+            await asyncio.sleep(1.1)
+            r = await s.post(stack.url + "/pair/confirm", json={"pin": pin})
+            assert (await r.json())["code"] == "no_pin"  # die PIN gilt nur einmal
+    run(go())
+
+
+def test_websocket_sends_state_actions_and_frames(stack):
+    async def go():
+        async with session(True) as s:
+            ws = await open_ws(s, stack)
+            conn = await next_msg(ws, "conn", cond=lambda m: m["state"] == "connected")
+            assert set(conn) == {"type", "state", "detail", "code"}
+            acts = await next_msg(ws, "actions", cond=lambda m: m["actions"])
+            names = {a["action"] for a in acts["actions"]}
+            assert {"v_lights", "v_power_toggle_thrusters", "v_power_set_thrusters_on", "v_power_set_shields_off"} <= names
+            assert acts["error_code"] == ""
+            fav = {f["action"]: f for f in acts["favorites"]}
+            assert fav["v_master_mode_set_nav"]["tabs"] == ["flight", "quantum"]
+            assert isinstance(fav["v_toggle_landing_system"]["label"], dict)  # zweisprachig
+            frame = (await next_msg(ws, "frame"))["frame"]
+            assert frame["vehicle"]["state"]["name"]
+            assert frame["vehicle"]["state"]["annunciators"]["pwr"].startswith("ANNUNCIATOR_STATE_")
+            await ws.close()
+    run(go())
+
+
+def test_trigger_reports_status_and_code(stack):
+    async def go():
+        async with session(True) as s:
+            ws = await open_ws(s, stack)
+            await next_msg(ws, "actions", cond=lambda m: m["actions"])
+            await ws.send_json({"type": "trigger", "action": "v_lights"})
+            ok = await next_msg(ws, "result")
+            assert ok == {"type": "result", "action": "v_lights", "status": "ok", "message": ok["message"], "code": ""}
+            await asyncio.sleep(0.25)  # Rate-Limit des Spiels: 200 ms
+            await ws.send_json({"type": "trigger", "action": "v_does_not_exist"})
+            bad = await next_msg(ws, "result")
+            assert bad["status"] == "unknown_action" and "code" in bad
+            await ws.close()
+    run(go())
+
+
+def test_stats_api_when_logging(stack):
+    async def go():
+        async with session(True) as s:
+            r = await s.get(stack.url + "/api/stats/sessions")
+            assert r.status == 200
+            body = await r.json()
+            assert body["logging"] is True and isinstance(body["data"], (list, dict))
+            assert (await s.get(stack.url + "/api/stats/session?id=abc")).status == 400
+    run(go())

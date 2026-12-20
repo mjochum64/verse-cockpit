@@ -13,7 +13,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["grpcio-tools>=1.70"]
+dev = ["grpcio-tools>=1.70", "pytest>=8"]
 
 [project.scripts]
 verse-cockpit = "verse_cockpit.cli:main"
@@ -28,3 +28,6 @@ where = ["src"]
 [project.urls]
 Homepage = "https://github.com/mjochum64/verse-cockpit"
 Issues = "https://github.com/mjochum64/verse-cockpit/issues"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

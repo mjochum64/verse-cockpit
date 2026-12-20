@@ -162,6 +162,18 @@ SC_TELEMETRY_PASSPHRASE=test SC_TELEMETRY_ADDR=127.0.0.1:29420 .venv/bin/verse-c
 `verse-cockpit record datei.jsonl` schneidet echte Frames mit; `verse-cockpit mock --replay datei.jsonl` spielt sie ab.
 Mitschnitte enthalten Spielername, Ort und UEC und bleiben lokal (`data/` ist in `.gitignore`).
 
+**Automatische Tests** brauchen weder das Spiel noch eine Passphrase. Sie starten Mock-Server und Panel auf freien Ports
+und legen allen Zustand in einem temporären Ordner ab:
+
+```bash
+.venv/bin/pip install -e ".[dev]"
+.venv/bin/python -m pytest
+```
+
+Geprüft werden Übersetzungen, die Favoriten-Datei, Kopplung und Zugriffsschutz, die WebSocket-Nachrichten und
+Spielaktionen. Die Browser-Tests (Halten zum Bestätigen, gezielte Ein/Aus-Aktionen) nutzen headless Chromium oder Chrome
+und werden übersprungen, wenn keins davon installiert ist.
+
 ## Daten und Datenschutz
 
 - Alle Daten bleiben auf deinem Rechner und den Geräten, die du mit dem Panel koppelst. Nichts geht an den Autor oder

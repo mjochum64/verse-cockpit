@@ -194,6 +194,18 @@ SC_TELEMETRY_PASSPHRASE=test SC_TELEMETRY_ADDR=127.0.0.1:29420 .venv/bin/verse-c
 
 `verse-cockpit record file.jsonl` records real frames; `verse-cockpit mock --replay file.jsonl` plays them back.
 
+**Automated tests** need neither the game nor a passphrase. They start the mock server and the panel on free ports and
+keep all state in a temporary folder:
+
+```bash
+.venv/bin/pip install -e ".[dev]"
+.venv/bin/python -m pytest
+```
+
+They check translations, the favorites file, pairing and access control, the WebSocket messages and game actions.
+The browser tests (hold to confirm, dedicated on/off actions) use headless Chromium or Chrome and are skipped if
+neither is installed.
+
 ## Data and privacy
 
 - All data stays on your computer and the devices you pair with the panel. Nothing is sent to the author or any
