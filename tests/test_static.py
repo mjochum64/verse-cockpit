@@ -55,13 +55,13 @@ def test_favorites_config_is_valid():
     favs = load_favorites(ROOT / "config/panel.toml")
     assert favs, "keine Favoriten geladen"
     for f in favs:
-        assert f["action"].startswith("v_"), f
+        assert re.fullmatch(r"[a-z][A-Za-z_]*", f["action"]), f  # z. B. v_lights, mobiglas, toggleEquipHelmet
         assert set(f["tabs"]) <= TABS, f
         label = f["label"]
         assert isinstance(label, str) or {"de", "en"} <= set(label), f
     keys = [f["key"] for f in favs if f["key"]]
     assert len(keys) == len(set(keys)), "doppelte Tasten in config/panel.toml"
-    for tab in TABS - {"onfoot"}:  # „Zu Fuß“ bekommt seine Aktionen im nächsten Schritt
+    for tab in TABS:
         assert any(tab in f["tabs"] for f in favs), f"kein Favorit im Tab {tab}"
 
 

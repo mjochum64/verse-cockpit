@@ -113,7 +113,9 @@ Schild-Alarme entfallen, solange die Schilde ausgeschaltet sind.
 **Flug**, **Systeme** und **Zu Fuß**. Jeder Tab zeigt große Werte neben seinen Buttons. Der Flug-Tab umfasst auch
 Quantum: Im NAV-Modus, beim Hochfahren des Quantum-Antriebs und im Sprung zeigt er Zustand, Ziel, Spool und
 Kalibrierung sowie die Zeit bis zur Ankunft. Eine Zeile oben zeigt, wo du bist und das nächste Ziel des verfolgten
-Auftrags. **Zu Fuß** zeigt Ort, Jurisdiktion, CrimeStat, den Auftrag und deine Vitalwerte. Welche Favoriten in einem
+Auftrags. **Zu Fuß** zeigt Ort, Jurisdiktion, CrimeStat, den Auftrag und deine Vitalwerte, dazu Buttons für mobiGlas,
+Sternkarte, Helm, Lampe und Visier wischen sowie alle Emotes, die das Spiel anbietet (beschriftet wie die Chat-Befehle,
+z. B. `/wave`). Welche Favoriten in einem
 Tab erscheinen, legt `tab` beim Favoriten in `config/panel.toml` fest, z. B. `tab = "flight"` oder
 `tab = ["flight", "systems"]`; die Übersicht zeigt immer alle. Die Tab-Namen `quantum` und `pilot` aus früheren
 Versionen funktionieren weiter und bedeuten `flight` und `onfoot`. Der gewählte Tab wird im Browser und in der Adresse
