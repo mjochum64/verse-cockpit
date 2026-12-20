@@ -144,6 +144,38 @@ key = "n"
 action = "v_ifcs_reset_gmeter_max"
 label = { de = "G-Spitze zurücksetzen", en = "Reset peak G" }
 
+# --- Zu Fuß (Aktionen des Spielers; Emotes zeigt der Tab automatisch) ---
+
+[[favorite]]
+action = "mobiglas"
+tab = "onfoot"
+label = "mobiGlas"
+key = "m"
+
+[[favorite]]
+action = "v_starmap"
+tab = "onfoot"
+label = { de = "Karte", en = "Map" }
+key = "o"
+
+[[favorite]]
+action = "toggleEquipHelmet"
+tab = "onfoot"
+label = { de = "Helm", en = "Helmet" }
+key = "h"
+
+[[favorite]]
+action = "toggle_flashlight"
+tab = "onfoot"
+label = { de = "Lampe", en = "Light" }
+key = "j"
+
+[[favorite]]
+action = "visor_wipe"
+tab = "onfoot"
+label = { de = "Visier wischen", en = "Wipe visor" }
+key = "x"
+
 # --- Alarme ---
 # Das Panel meldet diese Ereignisse als Banner und im Protokoll; Ton und Sprachausgabe schaltest du je Gerät
 # mit dem Glocken-Schalter (🔔/🔕) oben in der Kopfzeile ein. Zahlen: 0 schaltet den Alarm aus. Fehlende Werte: Default.

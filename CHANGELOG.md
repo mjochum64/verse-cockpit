@@ -5,6 +5,13 @@ while the version is `0.x`, the project is in beta and anything may change.
 
 ## [Unreleased]
 
+### Added
+
+- **On foot** tab: buttons for mobiGlas, star map, helmet, flashlight and visor wipe (default favorites), and all
+  emotes the game offers, labelled like the chat commands (`/wave`, `/salute` …). The emotes come from the game's
+  action list, so new ones appear without an update.
+- The mock offers the player actions and the 34 emotes of Alpha 5.0.0.
+
 ### Changed
 
 - Panel: the fullscreen switch moved from the bottom of the tab bar to the header, next to the alarm bell. The

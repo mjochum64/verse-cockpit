@@ -151,7 +151,8 @@ page), **Flight**, **Systems** and **On foot**. Each tab shows large values next
 also covers quantum travel: in NAV mode, while the quantum drive spools up and during a jump, it shows the quantum
 state, destination, spool and calibration, and the time to arrival. A line at the top shows where you are and the
 next objective of the tracked contract. **On foot** shows location, jurisdiction, CrimeStat, the contract and your
-vitals. To choose which favorites appear in a tab, add `tab` to the favorite in `config/panel.toml`, for example
+vitals, with buttons for mobiGlas, star map, helmet, flashlight and visor wipe, and every emote the game offers
+(labelled like the chat commands, e.g. `/wave`). To choose which favorites appear in a tab, add `tab` to the favorite in `config/panel.toml`, for example
 `tab = "flight"` or `tab = ["flight", "systems"]`; the overview always shows all of them. The tab names `quantum` and
 `pilot` from earlier versions still work and mean `flight` and `onfoot`. The chosen tab is stored in the browser and in
 the address, so `http://<address>:8080/#flight` opens the flight tab directly. Each device remembers its own tab.

@@ -118,6 +118,17 @@
   .favs.big { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .favs.big button.act { min-height: clamp(84px, 14vh, 130px); padding: 14px; font-size: 18px; }
   .favs.big button.act .s { font-size: 14px; }
+  /* Zu Fuß: Spieleraktionen dreispaltig und flacher, darunter die Emotes als kleine Knöpfe (scrollen bei Bedarf) */
+  .favs.big.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .favs.big.three button.act { min-height: 64px; padding: 22px 10px 10px; font-size: 15px; }
+  .favs.big.three button.act .t { padding-right: 0; }  /* Tastenkürzel steht oben rechts über dem Text */
+  #view-onfoot > section:last-child { display: flex; flex-direction: column; min-height: 0; }
+  /* nebeneinander: die rechte Karte höchstens bis zum unteren Bildschirmrand, die Emotes scrollen nur, wenn der Platz
+     nicht reicht (unabhängig davon, wie hoch die linke Karte gerade ist) */
+  @media (min-width: 821px) { #view-onfoot { align-items: start; }
+    #view-onfoot > section:last-child { max-height: calc(100dvh - 74px); } }
+  .emotes { display: flex; flex-wrap: wrap; gap: 6px; overflow-y: auto; min-height: 0; flex: 1; align-content: flex-start; }
+  .emotes button.act { min-height: 36px; padding: 4px 10px; font-size: 14px; }
   @media (max-width: 600px) { .fl-tiles, .fl-tiles.four { grid-template-columns: repeat(2, minmax(0, 1fr)); } .tile { min-height: 64px; } }
   .tile.w2 { grid-column: span 2; } .tile.w3 { grid-column: 1 / -1; }
   .tile .v.wrap { white-space: normal; overflow: visible; font-size: clamp(16px, min(3vh, 4.4vw), 26px); line-height: 1.25; }
@@ -196,7 +207,9 @@
   </section>
   <section class="card">
     <h2 data-i18n="tab.controls"></h2>
-    <div class="favs big" data-favs="onfoot"></div>
+    <div class="favs big three" data-favs="onfoot"></div>
+    <div class="fl-sub" data-i18n="of.emotes"></div>
+    <div id="emotes" class="emotes"></div>
   </section>
 </div>
 </div>
@@ -450,7 +463,20 @@ function renderActions() {
     for (const f of list) box.appendChild(favButton(f));
   });
   renderAll();
+  renderEmotes();
   updateFavStatus();
+}
+// Emotes: alles, was das Spiel in der Kategorie player_emotes anbietet; Beschriftung wie der Chat-Befehl (/wave)
+function renderEmotes() {
+  const box = $("emotes"), list = actions.filter((a) => a.category === "player_emotes");
+  box.innerHTML = list.length ? "" : `<span class="muted">${esc(t("of.noemotes"))}</span>`;
+  for (const a of list) {
+    const b = document.createElement("button");
+    b.className = "act"; b.type = "button"; b.dataset.action = a.action; b.title = a.action;
+    b.textContent = "/" + a.action.replace(/^emote_/, "");
+    b.onclick = () => trigger(a.action);
+    box.appendChild(b);
+  }
 }
 
 function renderAll() {

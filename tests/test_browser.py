@@ -330,3 +330,22 @@ def test_flight_tab_shows_quantum_in_nav_and_old_tabs_still_work(page_run):
         assert "Fahrwerk" not in r["spool"] and "Spool" in r["spool"] and "40 %" in r["spool"]
         assert "1:15" in r["travel"] and "Ankunft in" in r["travel"] and "Hurston" in r["travel"] and "2.50 Gm" in r["travel"]
     page_run(scenario)
+
+
+def test_onfoot_tab_has_player_actions_and_emotes(page_run):
+    async def scenario(p: Page):
+        r = await p.js("""(() => { showTab("onfoot");
+            const favs = [...document.querySelectorAll('[data-favs="onfoot"] button.act')].map((b) => [b.dataset.action, b.disabled]);
+            const emotes = [...document.querySelectorAll("#emotes button")].map((b) => b.textContent);
+            return { favs, emotes }; })()""")
+        assert [a for a, _ in r["favs"]] == ["mobiglas", "v_starmap", "toggleEquipHelmet", "toggle_flashlight", "visor_wipe"]
+        assert not any(disabled for _, disabled in r["favs"])  # alle vom (Mock-)Spiel angeboten
+        assert len(r["emotes"]) == 34 and "/wave" in r["emotes"] and "/salute" in r["emotes"]
+        await p.clear_log()
+        await p.js('document.querySelector(\'#emotes button[data-action="emote_wave"]\').click()')
+        for _ in range(30):
+            if "emote_wave →" in await p.log():
+                break
+            await asyncio.sleep(0.1)
+        assert "emote_wave → ausgelöst" in await p.log()
+    page_run(scenario)
