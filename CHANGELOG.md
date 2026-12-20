@@ -3,7 +3,12 @@
 All notable changes to this project are documented here. Versions follow [Semantic Versioning](https://semver.org/);
 while the version is `0.x`, the project is in beta and anything may change.
 
-## [Unreleased]
+## [0.4.0] – 2026-12-20
+
+Real contract outcomes from the game's `Game.log`.
+
+**Compatible with:** Star Citizen Alpha 5.0.0, SDK release `sc-5.0.4`, schema `sc.game.telemetry.v1` (unchanged).
+`Game.log` lines checked against builds from August to December 2026 (up to 5.0.205).
 
 ### Added
 
@@ -30,6 +35,22 @@ while the version is `0.x`, the project is in beta and anything may change.
 ### Fixed
 
 - Frames without a valid game time (0 or time since game start) no longer produce session end times in 1970.
+
+### Confirmed in the game
+
+- Two contracts completed with the panel running (Linux, Proton/umu): both recorded once, with the game's outcome
+  "completed", matching times and the right reward.
+- The import read 19 real logs from August to December 2026 and found every accepted contract and every end.
+
+### Known limitations
+
+- Abandoned and never tracked contracts are covered by tests, not yet by a live game session.
+- The Windows default path and Steam Proton prefixes are searched but not confirmed; set `SC_GAME_DIR` if the
+  logger reports that it found no `Game.log`.
+- Rewards still come from balance changes; `Game.log` has no payout lines. Imported contracts have no reward.
+- `Game.log` is not a documented interface; a game update can change its lines.
+- Session end times already stored as 1970 by earlier versions stay in the database; they only affect the duration
+  shown for those sessions.
 
 ## [0.3.0] – 2026-12-20
 
@@ -133,7 +154,7 @@ First public release (beta).
 - The panel uses plain HTTP; use it only on a home network you trust.
 - Command-line output is in German.
 
-[Unreleased]: https://github.com/mjochum64/verse-cockpit/compare/v0.3.0...HEAD
+[0.4.0]: https://github.com/mjochum64/verse-cockpit/releases/tag/v0.4.0
 [0.3.0]: https://github.com/mjochum64/verse-cockpit/releases/tag/v0.3.0
 [0.2.0]: https://github.com/mjochum64/verse-cockpit/releases/tag/v0.2.0
 [0.1.0]: https://github.com/mjochum64/verse-cockpit/releases/tag/v0.1.0
