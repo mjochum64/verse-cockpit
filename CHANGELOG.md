@@ -5,6 +5,12 @@ while the version is `0.x`, the project is in beta and anything may change.
 
 ## [Unreleased]
 
+### Added
+
+- **Automated tests** (`pytest`, in `tests/`): translations, favorites file, pairing and access control, WebSocket
+  messages, game actions, and browser tests for hold to confirm. They run against the mock server without the game.
+  Install with `pip install -e ".[dev]"`.
+
 ### Changed
 
 - **Hold to confirm** on favorite buttons: self-destruct, eject, emergency exit and "all power off" need a 2-second hold,
