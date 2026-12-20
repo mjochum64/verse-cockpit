@@ -82,10 +82,16 @@ sudo firewall-cmd --reload
 
 **Favoriten und Tasten** stehen in `config/panel.toml`. Die echten Aktionsnamen liefert nur das laufende Spiel:
 `verse-cockpit actions` ausgeben lassen bzw. im Panel unter „Alle Aktionen“ nachsehen und dann eintragen.
-Die mitgelieferten Favoriten sind gegen die Aktionsliste von SC Alpha 5.0.0 geprüft. Selbstzerstörung,
-Schleudersitz, Notausstieg und „Energie aus“ fragen vor dem Auslösen nach.
+Die mitgelieferten Favoriten sind gegen die Aktionsliste von SC Alpha 5.0.0 geprüft.
 Tasten wirken nur, solange das Panel-Fenster den Fokus hat.
 Beschriftungen können zweisprachig sein: `label = { de = "Fahrwerk", en = "Landing gear" }`; ein einfacher Text gilt für beide Sprachen.
+
+**Sicherheit:** Auf den Favoriten-Buttons lösen Selbstzerstörung, Schleudersitz, Notausstieg und „Energie aus“ erst aus,
+wenn man den Button 2 Sekunden hält und über ihm loslässt; Tasten und die Liste „Alle Aktionen“ fragen stattdessen per
+Dialog nach. Einen Energie-Favoriten (`status = "power.…"`) auszuschalten verlangt 1 Sekunde Halten. Bietet das Spiel zu
+einer Umschalt-Aktion eine gezielte Ein/Aus-Aktion an (z. B. `v_power_set_thrusters_on`/`_off`), sendet das Panel diese;
+ein doppelter Tipp schaltet dann nichts zurück. Direkt nach dem Einsteigen kann das Kraftwerk noch „an“ melden, während
+das Warnlicht PWR „aus“ zeigt; das Panel folgt dann dem Warnlicht und sendet nie ein Umschalten der Energie.
 
 **Tabs:** Die Leiste links (auf schmalen Bildschirmen oben) wechselt zwischen **Übersicht** (alles auf einer Seite),
 **Flug**, **Quantum**, **Systeme** und **Pilot**. Jeder Tab zeigt große Werte neben seinen Buttons. Welche Favoriten in

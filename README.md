@@ -114,10 +114,17 @@ On Windows, allow Python through the firewall for private networks only.
 
 **Favorites and hotkeys** are in `config/panel.toml`. Only the running game knows the real action names: list them
 with `verse-cockpit actions` or look under "All actions" in the panel. The included favorites were checked against the
-action list of Alpha 5.0.0. Self-destruct, eject, emergency exit and "all power off" ask for confirmation.
+action list of Alpha 5.0.0.
 Hotkeys work only while the panel window has focus.
 Labels can be given per language: `label = { de = "Fahrwerk", en = "Landing gear" }`. A plain string is used for
 both languages.
+
+**Safety:** on favorite buttons, self-destruct, eject, emergency exit and "all power off" trigger only after you hold
+the button for 2 seconds and release it over the button; hotkeys and the "All actions" list ask in a dialog instead.
+Switching a power favorite (`status = "power.…"`) off needs a 1-second hold. If the game offers a dedicated on/off action
+for a toggle (for example `v_power_set_thrusters_on`/`_off`), the panel sends that one, so a double tap cannot switch
+the system back. Right after boarding, the power plant can still report "on" while the PWR light shows "off"; the panel
+then follows the light and never sends a power toggle.
 
 **Tabs:** the bar on the left (at the top on narrow screens) switches between **Overview** (everything on one
 page), **Flight**, **Quantum**, **Systems** and **Pilot**. Each tab shows large values next to its buttons. To choose
