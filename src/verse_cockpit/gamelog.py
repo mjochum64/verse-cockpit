@@ -112,6 +112,29 @@ def find_log(game_dir: str | None = None) -> tuple[Path | None, str]:
     return None, f"kein {LOG_NAME} gefunden (SC_GAME_DIR in .env setzen oder --game-dir angeben)"
 
 
+def scan_file(path: Path) -> tuple[float | None, float | None, list[LogEvent]]:
+    """Ganze Logdatei: erster und letzter Zeitstempel sowie alle Ereignisse."""
+    first = last = None
+    events = []
+    with open(path, "rb") as f:
+        for raw in f:
+            line = raw.decode("utf-8", "replace")
+            ts = _ts(line)
+            if ts is None:
+                continue
+            first = first if first is not None else ts
+            last = ts
+            if ev := parse_line(line):
+                events.append(ev)
+    return first, last, events
+
+
+def all_logs(log: Path) -> list[Path]:
+    """Game.log und die Sicherungen früherer Spielläufe in logbackups/ (ohne PSOCacheGen-Logs)."""
+    backups = sorted((log.parent / "logbackups").glob("Game*.log"))
+    return backups + [log]
+
+
 # ---- Mitlesen -------------------------------------------------------------------
 class LogReader:
     """Liest neue vollständige Zeilen; erkennt ein neu angelegtes Log (Spielneustart) und beginnt dann von vorn."""

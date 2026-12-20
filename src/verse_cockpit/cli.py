@@ -134,6 +134,11 @@ async def cmd_session_record(args) -> int:
     return 0
 
 
+def cmd_session_import(args) -> int:
+    from .sessionlog import import_logs
+    return import_logs(Path(args.db), args.game_dir)
+
+
 def cmd_session_show(args) -> int:
     from . import sessionreport as r
     db = Path(args.db)
@@ -208,6 +213,10 @@ def build_parser() -> argparse.ArgumentParser:
     sr.add_argument("--db", default=str(DEFAULT_SESSION_DB))
     sr.add_argument("--game-dir", help="Spielordner mit Game.log (Default: SC_GAME_DIR oder automatisch suchen)")
     sr.set_defaults(func=cmd_session_record)
+    si = se.add_parser("import-log", help="Aufträge aus Game.log und logbackups/ nachtragen (mehrfach ausführbar)")
+    si.add_argument("--db", default=str(DEFAULT_SESSION_DB))
+    si.add_argument("--game-dir", help="Spielordner mit Game.log (Default: SC_GAME_DIR oder automatisch suchen)")
+    si.set_defaults(func=cmd_session_import)
     for name, text, with_id in (("list", "Sitzungen auflisten", False), ("report", "Auswertung einer Sitzung (Default: letzte)", True),
                                 ("contracts", "Kontrakte über alle Sitzungen", False), ("timeline", "Zeitleiste einer Sitzung", True)):
         sp = se.add_parser(name, help=text)

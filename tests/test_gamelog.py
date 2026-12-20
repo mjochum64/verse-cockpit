@@ -217,3 +217,55 @@ def test_old_database_is_migrated(tmp_path):
     cols = {r[1] for r in lg.db.execute("PRAGMA table_info(contracts)")}
     assert {"log_mission_id", "log_final"} <= cols
     lg.db.close()
+
+
+# ---- Import alter Logs -------------------------------------------------------------------
+def write_logs(live: Path, runs: dict[str, list[str]]) -> None:
+    (live / "logbackups").mkdir(parents=True, exist_ok=True)
+    for name, lines in runs.items():
+        target = live / name if name == "Game.log" else live / "logbackups" / name
+        target.write_text("\n".join(lines) + "\n")
+    (live / "logbackups" / "PSOCacheGen Build(1).log").write_text(accepted(1, "Never", MID_B) + "\n")
+
+
+def test_import_backups_into_own_and_telemetry_sessions(tmp_path):
+    from verse_cockpit.sessionlog import import_logs
+    db_path, live = tmp_path / "s.sqlite", tmp_path / "LIVE"
+    lg = SessionLogger(db_path)  # Telemetrie-Sitzung ab 1000 s, verfolgter Kontrakt ab 1300 s (nach der Annahme)
+    lg.feed(frame(1000, 500))
+    lg.feed(frame(1300, 500, ("Tracked Later", 0, 2)))
+    lg.feed(frame(1500, 500))
+    lg.feed(frame(1501, 9500))
+    lg.close()
+    sqlite3.connect(db_path).execute("UPDATE sessions SET ended_at = 548").connection.commit()  # kaputtes Ende (alter Fehler)
+    write_logs(live, {
+        "Game Build(1) 01 Aug 26 (10 00 00).log": [f"{stamp(-9000)} Log started", accepted(-8000, "Old Job", MID_A),
+                                                   f"{stamp(-7000)} Log end"],
+        "Game.log": [f"{stamp(1100)} Log started", accepted(1200, "Tracked Later", MID_B),
+                     end_mission(1500, MID_B), f"{stamp(1600)} quit"],
+    })
+    assert import_logs(db_path, str(live)) == 0
+    assert import_logs(db_path, str(live)) == 0  # zweiter Lauf ändert nichts
+    db = sqlite3.connect(db_path)
+    got = db.execute("SELECT s.source, c.title, c.outcome, c.reward_estimate FROM contracts c "
+                     "JOIN sessions s ON s.id = c.session_id ORDER BY c.first_seen").fetchall()
+    assert got == [("log", "Old Job", "offen bei Sitzungsende", 0),
+                   (None, "Tracked Later", "abgeschlossen", 9000)]
+
+
+def test_import_reaccepted_contract_is_open_again(tmp_path):
+    from verse_cockpit.sessionlog import import_logs
+    db_path, live = tmp_path / "s.sqlite", tmp_path / "LIVE"
+    write_logs(live, {"Game.log": [accepted(1, "Retake", MID_A), end_mission(100, MID_A, "Abandon"),
+                                   accepted(200, "Retake", MID_A), f"{stamp(300)} quit"]})
+    import_logs(db_path, str(live))
+    db = sqlite3.connect(db_path)
+    assert db.execute("SELECT COUNT(*), MIN(outcome) FROM contracts").fetchone() == (1, "offen bei Sitzungsende")
+
+
+def test_invalid_frame_time_is_replaced(logger):
+    logger.feed(frame(0, 1000))
+    f = frame(0, 1000)
+    f.header.game_time_unix_ms = 548_000  # Zeit seit Spielstart statt Unix-Zeit
+    logger.feed(f)
+    assert logger.last_ts > 1_500_000_000

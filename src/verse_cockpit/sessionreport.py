@@ -39,7 +39,7 @@ def sessions_data(db: sqlite3.Connection) -> list[dict]:
               (SELECT COUNT(*) FROM contracts c WHERE c.session_id = s.id) AS contracts,
               (SELECT COUNT(*) FROM contracts c WHERE c.session_id = s.id AND c.outcome IN {_DONE_SQL}) AS contracts_done,
               (SELECT COUNT(*) FROM events e WHERE e.session_id = s.id AND e.type = 'ACTOR_DEAD') AS deaths
-           FROM sessions s ORDER BY s.id"""
+           FROM sessions s ORDER BY s.started_at, s.id"""
     ).fetchall()
     out = []
     for r in rows:
@@ -49,16 +49,17 @@ def sessions_data(db: sqlite3.Connection) -> list[dict]:
             "id": r["id"], "started_at": r["started_at"], "ended_at": r["ended_at"], "duration": dur,
             "shard": r["shard"], "uec_start": r["uec_start"], "uec_end": r["uec_end"], "delta": delta,
             "per_hour": _rate(delta, dur), "contracts": r["contracts"], "contracts_done": r["contracts_done"],
-            "deaths": r["deaths"],
+            "deaths": r["deaths"], "source": r["source"],
         })
     return out
 
 
 def session_data(db: sqlite3.Connection, session_id: int | None) -> dict | None:
-    sessions = {s["id"]: s for s in sessions_data(db)}
+    ordered = sessions_data(db)
+    sessions = {s["id"]: s for s in ordered}
     if not sessions:
         return None
-    sid = session_id if session_id is not None else max(sessions)
+    sid = session_id if session_id is not None else ordered[-1]["id"]  # zuletzt begonnene, nicht höchste ID
     if sid not in sessions:
         return None
     summary = dict(sessions[sid])
@@ -194,7 +195,7 @@ def list_sessions(path: Path) -> str:
     for s in data:
         table.append([str(s["id"]), _t(s["started_at"], "%Y-%m-%d %H:%M"), _dur(s["duration"]), _uec(s["uec_start"]),
                       _uec(s["delta"], True), _uec(s["per_hour"], True), str(s["contracts"]), str(s["deaths"]),
-                      s["shard"] or "–"])
+                      s["shard"] or ("Game.log" if s["source"] == "log" else "–")])
     return _table(table, right={0, 2, 3, 4, 5, 6, 7})
 
 
@@ -232,7 +233,7 @@ def report(path: Path, session_id: int | None) -> str:
         lines.append(_table([["Ort", "Dauer"]] + [[l["location"], _dur(l["seconds"])] for l in d["locations"][:10]], right={1}))
     else:
         lines.append("  –")
-    lines += ["", "Ergebnis und Ertrag sind Schätzungen: Die API meldet weder Abschluss noch Belohnung (siehe README)."]
+    lines += ["", "Der Ertrag ist eine Schätzung. Ergebnisse mit „vermutlich“ oder „unklar“ sind geschätzt, die übrigen stammen aus dem Game.log (siehe README)."]
     return "\n".join(lines)
 
 

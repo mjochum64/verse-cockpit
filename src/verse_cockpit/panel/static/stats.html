@@ -366,7 +366,7 @@ async function load(id) {
     const sel = $("session"); sel.replaceChildren();
     for (const s of [...sessions].reverse()) {
       const o = document.createElement("option"); o.value = s.id;
-      o.textContent = `#${s.id} · ${day(s.started_at)} ${hhmm(s.started_at)} · ${dur(s.duration)}`;
+      o.textContent = `#${s.id} · ${day(s.started_at)} ${hhmm(s.started_at)} · ${dur(s.duration)}` + (s.source === "log" ? " · Game.log" : "");
       sel.appendChild(o);
     }
     sel.value = selected;
