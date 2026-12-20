@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import shutil
 import subprocess
 import tempfile
@@ -16,7 +17,8 @@ import pytest
 
 from conftest import PANEL_TOKEN, free_port
 
-BROWSER = next((b for b in ("chromium", "chromium-browser", "google-chrome", "google-chrome-stable") if shutil.which(b)), None)
+BROWSER = os.environ.get("VC_TEST_BROWSER") or next(  # VC_TEST_BROWSER: Pfad, falls der Browser nicht im PATH liegt
+    (b for b in ("chromium", "chromium-browser", "google-chrome", "google-chrome-stable") if shutil.which(b)), None)
 pytestmark = pytest.mark.skipif(BROWSER is None, reason="kein Chromium/Chrome gefunden")
 
 
