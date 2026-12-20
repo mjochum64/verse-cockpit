@@ -3,7 +3,11 @@
 All notable changes to this project are documented here. Versions follow [Semantic Versioning](https://semver.org/);
 while the version is `0.x`, the project is in beta and anything may change.
 
-## [Unreleased]
+## [0.4.1] – 2026-12-20
+
+Windows fix and automated tests on Linux and Windows.
+
+**Compatible with:** Star Citizen Alpha 5.0.0, SDK release `sc-5.0.4`, schema `sc.game.telemetry.v1` (unchanged).
 
 ### Added
 
@@ -15,6 +19,11 @@ while the version is `0.x`, the project is in beta and anything may change.
 
 - Windows: the tools no longer crash at start when their output is redirected (to a file, another program or
   the Task Scheduler); such output is now written as UTF-8. Found by the first Windows CI run.
+
+### Confirmed
+
+- On Windows (GitHub runner, Python 3.12): installation, stub generation, mock server, panel with pairing, the
+  browser tests in Chrome, the `Game.log` parser and the import all pass. The real game on Windows is still untested.
 
 ## [0.4.0] – 2026-12-20
 
@@ -167,7 +176,7 @@ First public release (beta).
 - The panel uses plain HTTP; use it only on a home network you trust.
 - Command-line output is in German.
 
-[Unreleased]: https://github.com/mjochum64/verse-cockpit/compare/v0.4.0...HEAD
+[0.4.1]: https://github.com/mjochum64/verse-cockpit/releases/tag/v0.4.1
 [0.4.0]: https://github.com/mjochum64/verse-cockpit/releases/tag/v0.4.0
 [0.3.0]: https://github.com/mjochum64/verse-cockpit/releases/tag/v0.3.0
 [0.2.0]: https://github.com/mjochum64/verse-cockpit/releases/tag/v0.2.0
