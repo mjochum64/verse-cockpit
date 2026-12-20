@@ -259,9 +259,9 @@ def test_alarm_button_cycles_and_is_remembered(page_run):
             const said = []; speechSynthesis.speak = (u) => said.push(u.text);
             alarmMode = "off"; renderAlarmMode();
             const seen = [];
-            for (let i = 0; i < 3; i++) { $("alarm-mode").click(); seen.push([$("alarm-mode").textContent, localStorage.getItem("sc_alarm_mode")]); }
+            for (let i = 0; i < 3; i++) { $("alarm-mode").click(); seen.push([$("alarm-mode").textContent, $("alarm-mode").getAttribute("aria-label"), localStorage.getItem("sc_alarm_mode")]); }
             return { seen, said };
         })()""")
-        assert r["seen"] == [["AlarmeTon", "sound"], ["AlarmeSprache", "voice"], ["Alarmeaus", "off"]]
+        assert r["seen"] == [["🔔 Ton", "Alarme: Ton", "sound"], ["🔔 Sprache", "Alarme: Sprache", "voice"], ["🔕 aus", "Alarme: aus", "off"]]
         assert r["said"] == ["Alarme mit Sprachausgabe aktiv"]
     page_run(scenario)

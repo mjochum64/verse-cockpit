@@ -146,7 +146,7 @@ label = { de = "G-Spitze zurücksetzen", en = "Reset peak G" }
 
 # --- Alarme ---
 # Das Panel meldet diese Ereignisse als Banner und im Protokoll; Ton und Sprachausgabe schaltest du je Gerät
-# mit dem Button „Alarme“ in der Seitenleiste ein. Zahlen: 0 schaltet den Alarm aus. Fehlende Werte: Default.
+# mit dem Glocken-Schalter (🔔/🔕) oben in der Kopfzeile ein. Zahlen: 0 schaltet den Alarm aus. Fehlende Werte: Default.
 
 [alarms]
 hunger = 25            # % Hunger: Warnung, wenn der Wert darunter fällt

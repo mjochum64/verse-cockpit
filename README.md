@@ -137,7 +137,7 @@ change. The panel never resends an action by itself.
 **Alarms:** the panel shows a banner and a log entry when hunger or thirst drop low, shortly before a quantum jump
 ends, when your CrimeStat rises, when you leave an armistice zone, when shields, hydrogen or quantum fuel drop low, on
 a missile warning, and a few minutes before the tracked contract expires. Each alarm fires once and again only after
-the value has recovered. The **Alarms** button in the bar on the left switches sound and voice for this device:
+the value has recovered. The bell switch (🔔/🔕) in the header switches sound and voice for this device:
 off → sound → sound and voice (the browser's own speech output); tapping it plays a test sound. Browsers allow sound
 only after a tap, so tap the panel once after loading it. Thresholds are set under `[alarms]` in
 `config/panel.toml`; `0` turns a threshold alarm off. Shield alarms are skipped while shields are switched off.

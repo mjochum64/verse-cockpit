@@ -103,8 +103,8 @@ Zustand ändert. Das Panel sendet eine Aktion nie von selbst erneut.
 **Alarme:** Das Panel zeigt ein Banner und einen Protokolleintrag, wenn Hunger oder Durst niedrig werden, kurz vor
 dem Ende eines Quantum-Sprungs, wenn der CrimeStat steigt, beim Verlassen einer Armistice-Zone, wenn Schilde,
 Wasserstoff oder Quantum-Treibstoff niedrig werden, bei einer Raketenwarnung und einige Minuten vor Ablauf des
-verfolgten Kontrakts. Jeder Alarm kommt einmal und erst wieder, wenn sich der Wert erholt hat. Der Button **Alarme**
-in der Leiste links schaltet Ton und Sprache für dieses Gerät: aus → Ton → Ton und Sprachausgabe (die des Browsers);
+verfolgten Kontrakts. Jeder Alarm kommt einmal und erst wieder, wenn sich der Wert erholt hat. Der Glocken-Schalter
+(🔔/🔕) in der Kopfzeile schaltet Ton und Sprache für dieses Gerät: aus → Ton → Ton und Sprachausgabe (die des Browsers);
 beim Antippen kommt ein Probeton. Browser erlauben Ton erst nach einer Berührung, also nach dem Laden einmal ins Panel
 tippen. Die Schwellen stehen unter `[alarms]` in `config/panel.toml`; `0` schaltet einen Schwellen-Alarm aus.
 Schild-Alarme entfallen, solange die Schilde ausgeschaltet sind.
