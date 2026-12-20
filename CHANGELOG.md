@@ -8,6 +8,7 @@ while the version is `0.x`, the project is in beta and anything may change.
 ### Changed
 
 - README: tips for a second monitor versus a phone or tablet (the game captures the mouse while it has focus).
+- README: Windows is no longer listed as untested; a tester confirmed it with the game and the panel on a tablet.
 
 ## [0.5.0] – 2026-12-20
 

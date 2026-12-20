@@ -35,8 +35,8 @@ Unofficial tools for the local **Star Citizen telemetry API** (`GameTelemetrySer
   Proton version or a graphics setting) and compare runs.
 - Helpers: `check`, `actions`, `trigger`, `record`, and a **mock server** for testing without the game.
 
-**Status:** a hobby project. It has been used with the real game on Linux (Proton). Windows and macOS hosts are
-untested. The schema can change with every game patch, which can break the tools until the files in `proto/` are
+**Status:** a hobby project. It has been used with the real game on Linux (Proton) and, by a tester, on Windows,
+both with the panel on a tablet. macOS hosts are untested. The schema can change with every game patch, which can break the tools until the files in `proto/` are
 updated.
 
 ## Requirements
@@ -58,7 +58,7 @@ python3 -m venv .venv
 cp .env.example .env      # then put your passphrase into .env
 ```
 
-Windows (PowerShell; installation tested in CI, not yet with the game):
+Windows (PowerShell):
 
 ```powershell
 git clone https://github.com/mjochum64/verse-cockpit.git verse-cockpit

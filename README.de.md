@@ -28,8 +28,8 @@ Inoffizielle Werkzeuge für die lokale **Star Citizen Telemetry API** (SDK 5.0.4
 
 Doku: [docs/api-overview.md](docs/api-overview.md) · [docs/use-cases.md](docs/use-cases.md)
 
-**Stand:** Hobbyprojekt, mit dem echten Spiel unter Linux (Proton) genutzt. Windows und macOS als Spielrechner sind
-ungetestet; die Einrichtung unter Windows steht im [englischen README](README.md#setup). Mit jedem Spielpatch kann sich
+**Stand:** Hobbyprojekt, mit dem echten Spiel unter Linux (Proton) und von einem Tester unter Windows genutzt,
+jeweils mit dem Panel auf einem Tablet. macOS als Spielrechner ist ungetestet; die Einrichtung unter Windows steht im [englischen README](README.md#setup). Mit jedem Spielpatch kann sich
 das Schema ändern; dann müssen die Dateien in `proto/` aktualisiert werden.
 
 ## Einrichtung
