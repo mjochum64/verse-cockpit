@@ -10,6 +10,8 @@ while the version is `0.x`, the project is in beta and anything may change.
 - **Automated tests** (`pytest`, in `tests/`): translations, favorites file, pairing and access control, WebSocket
   messages, game actions, and browser tests for hold to confirm. They run against the mock server without the game.
   Install with `pip install -e ".[dev]"`.
+- **Action feedback:** after a favorite with a status display, the panel watches the telemetry for up to 1.7 seconds
+  and reports "confirmed" (green border) or "no change reported" (yellow border). Actions are never resent.
 
 ### Changed
 

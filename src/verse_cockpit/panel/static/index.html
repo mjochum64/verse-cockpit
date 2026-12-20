@@ -51,6 +51,8 @@
   button.act .s.on { color: var(--ok); } button.act .s.mid { color: var(--warn); }
   button.act kbd { position: absolute; top: 6px; right: 8px; font: 11px ui-monospace, monospace; color: var(--dim); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
   button.act.flash-ok { border-color: var(--ok); } button.act.flash-bad { border-color: var(--bad); }
+  button.act.flash-warn { border-color: var(--warn); }
+  button.act.watching { border-color: var(--accent); border-style: dashed; }
   /* Halten zum Bestätigen: Füllung läuft in --hold Millisekunden voll */
   button, .tab { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
   button.act::before { content: ""; position: absolute; inset: 0; width: 0; border-radius: 8px; background: #3aa0ff33; pointer-events: none; }
@@ -279,7 +281,11 @@ function renderConn(m) {
   const detail = rpcText(m.code, m.detail);  // ohne Code: Adresse o. Ä.
   setChip("c-game", t("chip.game", { s: txt }), c);
   $("c-game").title = detail;
-  if (m.state !== "connected") log(t("log.game", { state: txt, detail }), c === "bad" ? "bad" : "warn");
+  if (m.state !== "connected") {
+    log(t("log.game", { state: txt, detail }), c === "bad" ? "bad" : "warn");
+    for (const w of watches.values()) clearWatching(w);
+    watches.clear();
+  }
 }
 
 // ---------- Aktionen ----------
@@ -289,19 +295,63 @@ const RESULT = { ok: "ok", rate_limited: "warn", map_inactive: "warn", filtered:
 // Folgenschwere Aktionen nur nach Rückfrage (gegen versehentliches Antippen)
 const CONFIRM = new Set(["v_self_destruct", "v_eject", "v_emergency_exit", "v_power_set_off"]);  // Texte: confirm.<aktion> in i18n.js
 function trigger(action, holdMs, confirmed) {
-  if (!live.has(action)) { log(t("log.not_in_list", { action }), "bad"); return; }
-  if (CONFIRM.has(action) && !confirmed && !confirm(t("confirm.question", { what: t("confirm." + action), action }))) { log(t("log.cancelled", { action }), "warn"); return; }
+  if (!live.has(action)) { log(t("log.not_in_list", { action }), "bad"); return false; }
+  if (CONFIRM.has(action) && !confirmed && !confirm(t("confirm.question", { what: t("confirm." + action), action }))) { log(t("log.cancelled", { action }), "warn"); return false; }
   send({ type: "trigger", action, hold_ms: holdMs || undefined });
+  return true;
 }
 function onResult(m) {
   const c = RESULT[m.status] || "bad", txt = RESULT[m.status] ? t("res." + m.status) : m.status;
   const msg = rpcText(m.code, m.message);  // ohne Code: Text des Spiels
   log(`${m.action} → ${txt}${msg ? " (" + msg + ")" : ""}`, c);
-  document.querySelectorAll(`button[data-action="${CSS.escape(m.action)}"]`).forEach((b) => {
-    b.classList.add(c === "ok" ? "flash-ok" : "flash-bad");
-    setTimeout(() => b.classList.remove("flash-ok", "flash-bad"), 700);
+  if (watchResult(m.action, c === "ok")) return;  // Rahmen färbt erst die Rückmeldung aus der Telemetrie
+  flashAction(m.action, c === "ok" ? "flash-ok" : "flash-bad");
+}
+function flashAction(action, cls) {
+  document.querySelectorAll(`button[data-action="${CSS.escape(action)}"]`).forEach((b) => {
+    b.classList.remove("watching"); b.classList.add(cls);
+    setTimeout(() => b.classList.remove(cls), 900);
   });
 }
+
+// ---------- Rückmeldung: hat die Aktion im Spiel etwas geändert? ----------
+// Nach einem Favoriten mit Statusanzeige wird die Telemetrie bis zu 1,7 s (plus Haltezeit der Taste) beobachtet.
+// Ändert sich die Anzeige, gilt die Aktion als bestätigt; sonst „keine Änderung gemeldet“. Das ist kein Fehler:
+// manche Aktionen nimmt das Spiel an, ohne dass sich ein gemeldeter Zustand ändert. Es wird nie erneut gesendet.
+const WATCH_MS = 1700, watches = new Map();  // gesendete Aktion → Beobachtung
+const stateKey = (st) => (st ? st[0] + "|" + st[1] : "");
+function watchStart(f, sent) {
+  if (!f.status || !frame) return;
+  watches.set(sent, { f, before: stateKey(statusOf(f.status, frame)), hold: f.hold_ms || 0, sentAt: performance.now(), okAt: 0 });
+  document.querySelectorAll(`button[data-action="${CSS.escape(f.action)}"]`).forEach((b) => b.classList.add("watching"));
+}
+function watchResult(action, ok) {
+  const w = watches.get(action);
+  if (!w) return false;
+  if (!ok) { watches.delete(action); clearWatching(w); return false; }
+  w.okAt = performance.now();
+  return true;
+}
+function clearWatching(w) {
+  document.querySelectorAll(`button[data-action="${CSS.escape(w.f.action)}"]`).forEach((b) => b.classList.remove("watching"));
+}
+function checkWatches() {
+  const now = performance.now();
+  for (const [action, w] of watches) {
+    if (!w.okAt) { if (now - w.sentAt > 5000) { watches.delete(action); clearWatching(w); } continue; }  // kein Ergebnis
+    const st = frame ? statusOf(w.f.status, frame) : null, label = pick(w.f.label);
+    if (st && stateKey(st) !== w.before) {
+      watches.delete(action);
+      log(t("log.confirmed", { label, state: st[0] }), "ok");
+      flashAction(w.f.action, "flash-ok");
+    } else if (now - w.okAt > WATCH_MS + w.hold) {
+      watches.delete(action);
+      log(t("log.no_change", { label }), "warn");
+      flashAction(w.f.action, "flash-warn");
+    }
+  }
+}
+setInterval(checkWatches, 100);
 
 // ---------- Gezielt schalten und Halten zum Bestätigen ----------
 // Für Energie-Favoriten (status = "power.…"): Bietet das Spiel zur Umschalt-Aktion eine gezielte Ein/Aus-Aktion an
@@ -325,7 +375,7 @@ function resolveFav(f) {
 const holdNeed = (f, r) => (CONFIRM.has(r.action) || CONFIRM.has(f.action) ? 2000 : r.off ? 1000 : 0);
 function fireFav(f, r) {
   if (r.blocked) { log(t("log.power_uncertain", { action: f.action }), "warn"); return; }
-  trigger(r.action, f.hold_ms, holdNeed(f, r) > 0);
+  if (trigger(r.action, f.hold_ms, holdNeed(f, r) > 0)) watchStart(f, r.action);
 }
 function attachHold(b, f) {
   let start = 0, plan = null, timer = 0, fired = false;
@@ -418,7 +468,7 @@ document.addEventListener("keydown", (e) => {
   if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.target instanceof HTMLInputElement) return;
   const f = favorites.find((x) => x.key && x.key === e.key.toLowerCase());
-  if (f) { e.preventDefault(); const r = resolveFav(f); if (r.blocked) fireFav(f, r); else trigger(r.action, f.hold_ms); }
+  if (f) { e.preventDefault(); const r = resolveFav(f); if (r.blocked) fireFav(f, r); else if (trigger(r.action, f.hold_ms)) watchStart(f, r.action); }
 });
 
 function updateFavStatus() {

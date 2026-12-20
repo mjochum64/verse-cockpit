@@ -126,6 +126,11 @@ for a toggle (for example `v_power_set_thrusters_on`/`_off`), the panel sends th
 the system back. Right after boarding, the power plant can still report "on" while the PWR light shows "off"; the panel
 then follows the light and never sends a power toggle.
 
+**Feedback:** after a favorite with a status display, the panel watches the telemetry for up to 1.7 seconds. If the
+status changes, the log shows "confirmed" and the button border turns green; otherwise it shows "no change reported"
+and the border turns yellow. That is not necessarily an error: the game accepts some actions without a reported state
+change. The panel never resends an action by itself.
+
 **Tabs:** the bar on the left (at the top on narrow screens) switches between **Overview** (everything on one
 page), **Flight**, **Quantum**, **Systems** and **Pilot**. Each tab shows large values next to its buttons. To choose
 which favorites appear in a tab, add `tab` to the favorite in `config/panel.toml`, for example `tab = "flight"` or

@@ -93,6 +93,11 @@ einer Umschalt-Aktion eine gezielte Ein/Aus-Aktion an (z. B. `v_power_set_thrust
 ein doppelter Tipp schaltet dann nichts zurück. Direkt nach dem Einsteigen kann das Kraftwerk noch „an“ melden, während
 das Warnlicht PWR „aus“ zeigt; das Panel folgt dann dem Warnlicht und sendet nie ein Umschalten der Energie.
 
+**Rückmeldung:** Nach einem Favoriten mit Statusanzeige beobachtet das Panel die Telemetrie bis zu 1,7 Sekunden. Ändert
+sich der Status, steht im Protokoll „bestätigt“ und der Rahmen des Buttons wird grün; sonst „keine Änderung gemeldet“
+mit gelbem Rahmen. Das ist nicht unbedingt ein Fehler: Manche Aktionen nimmt das Spiel an, ohne dass sich ein gemeldeter
+Zustand ändert. Das Panel sendet eine Aktion nie von selbst erneut.
+
 **Tabs:** Die Leiste links (auf schmalen Bildschirmen oben) wechselt zwischen **Übersicht** (alles auf einer Seite),
 **Flug**, **Quantum**, **Systeme** und **Pilot**. Jeder Tab zeigt große Werte neben seinen Buttons. Welche Favoriten in
 einem Tab erscheinen, legt `tab` beim Favoriten in `config/panel.toml` fest, z. B. `tab = "flight"` oder
