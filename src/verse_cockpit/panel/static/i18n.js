@@ -50,6 +50,10 @@ const I18N = {
     "confirm.v_emergency_exit": "Notausstieg", "confirm.v_power_set_off": "gesamte Energie AUS",
     "log.not_in_list": "{action}: nicht in der Aktionsliste des Spiels", "log.cancelled": "{action}: abgebrochen",
     "log.game": "Spiel: {state} {detail}",
+    "log.hold": "{action}: zum Auslösen {s} s halten und dann loslassen", "log.hold_expired": "{action}: zu lange gehalten, abgebrochen",
+    "log.hold_changed": "{action}: Zustand hat sich beim Halten geändert, nichts gesendet",
+    "log.power_uncertain": "{action}: Energiezustand unklar (Warnlicht PWR aus, Kraftwerk meldet an), nichts gesendet",
+    "hold.label": "{s} s halten",
 
     // Schiff / Quantum / Pilot / Kontrakt
     "v.speed": "Geschwindigkeit", "v.heading": "Kurs", "v.altitude": "Höhe / Radar", "v.vsi": "Steigrate",
@@ -158,6 +162,10 @@ const I18N = {
     "confirm.v_emergency_exit": "Emergency exit", "confirm.v_power_set_off": "all power OFF",
     "log.not_in_list": "{action}: not in the game's action list", "log.cancelled": "{action}: cancelled",
     "log.game": "Game: {state} {detail}",
+    "log.hold": "{action}: hold for {s} s, then release", "log.hold_expired": "{action}: held too long, cancelled",
+    "log.hold_changed": "{action}: state changed while holding, nothing sent",
+    "log.power_uncertain": "{action}: power state unclear (PWR light off, power plant reports on), nothing sent",
+    "hold.label": "hold {s} s",
 
     "v.speed": "Speed", "v.heading": "Heading", "v.altitude": "Altitude / radar", "v.vsi": "Vertical speed",
     "v.g": "G (peak)", "v.master_mode": "Master mode", "v.gear": "Landing gear", "v.landed": "Landed",

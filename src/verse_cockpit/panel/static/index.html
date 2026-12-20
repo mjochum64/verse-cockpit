@@ -51,6 +51,12 @@
   button.act .s.on { color: var(--ok); } button.act .s.mid { color: var(--warn); }
   button.act kbd { position: absolute; top: 6px; right: 8px; font: 11px ui-monospace, monospace; color: var(--dim); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
   button.act.flash-ok { border-color: var(--ok); } button.act.flash-bad { border-color: var(--bad); }
+  /* Halten zum Bestätigen: Füllung läuft in --hold Millisekunden voll */
+  button, .tab { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  button.act::before { content: ""; position: absolute; inset: 0; width: 0; border-radius: 8px; background: #3aa0ff33; pointer-events: none; }
+  button.act.holding::before { width: 100%; transition: width var(--hold, 1000ms) linear; }
+  button.act.holding.ready { border-color: var(--warn); }
+  button.act .s .hold { color: var(--warn); }
   .small button.act { min-height: 0; padding: 6px 8px; }
   details { border-top: 1px solid var(--line); padding: 6px 0; }
   details summary { cursor: pointer; color: var(--dim); }
@@ -226,11 +232,18 @@ const STATUS = {
   master_mode: (f) => { const m = vs(f)?.master_mode; if (!m) return null; const s = short(m.mode, "VEHICLE_MASTER_MODE_"); return [s + (m.spooled ? "" : t("st.spooling_suffix")), m.spooled ? "on" : "mid"]; },
   quantum: (f) => { const s = short(vs(f)?.quantum_travel?.state, "QUANTUM_TRAVEL_STATE_"); return s ? [s, s === "TRAVELING" ? "on" : ""] : null; },
 };
+// Direkt nach dem Einsteigen kann das Kraftwerk noch „an“ melden, während das Warnlicht PWR schon „aus“ zeigt.
+// Dann gilt das Warnlicht, und ein Umschalten wird nie gesendet (es könnte ein laufendes Schiff ausschalten).
+function powerUncertain(f) {
+  const v = vs(f);
+  return short(v?.annunciators?.pwr, "ANNUNCIATOR_STATE_") === "OFF" && !!v?.power?.powerplants;
+}
 function statusOf(src, f) {
   if (!src || !f) return null;
   if (STATUS[src]) return STATUS[src](f);
   if (src.startsWith("master_mode:")) { const m = vs(f)?.master_mode; if (!m) return null; const want = src.slice(12).toUpperCase(), cur = short(m.mode, "VEHICLE_MASTER_MODE_");
     return cur === want ? [m.spooled ? t("st.active") : t("st.spooling"), m.spooled ? "on" : "mid"] : [t("st.current", { m: cur }), "off"]; }
+  if (src === "power.powerplants" && powerUncertain(f)) return [t("st.off"), "off"];
   if (src.startsWith("power.")) { const p = vs(f)?.power; if (!p) return null; return p[src.slice(6)] ? [t("st.on"), "on"] : [t("st.off"), "off"]; }
   if (src.startsWith("ifcs.")) { const a = vs(f)?.flight?.settings?.["ifcs_" + src.slice(5)]; if (!a) return null; return a.active ? [t("st.active"), "on"] : [a.enabled ? t("st.inactive") : t("st.na"), "off"]; }
   return ["? " + src, ""];
@@ -275,9 +288,9 @@ const RESULT = { ok: "ok", rate_limited: "warn", map_inactive: "warn", filtered:
 
 // Folgenschwere Aktionen nur nach Rückfrage (gegen versehentliches Antippen)
 const CONFIRM = new Set(["v_self_destruct", "v_eject", "v_emergency_exit", "v_power_set_off"]);  // Texte: confirm.<aktion> in i18n.js
-function trigger(action, holdMs) {
+function trigger(action, holdMs, confirmed) {
   if (!live.has(action)) { log(t("log.not_in_list", { action }), "bad"); return; }
-  if (CONFIRM.has(action) && !confirm(t("confirm.question", { what: t("confirm." + action), action }))) { log(t("log.cancelled", { action }), "warn"); return; }
+  if (CONFIRM.has(action) && !confirmed && !confirm(t("confirm.question", { what: t("confirm." + action), action }))) { log(t("log.cancelled", { action }), "warn"); return; }
   send({ type: "trigger", action, hold_ms: holdMs || undefined });
 }
 function onResult(m) {
@@ -290,13 +303,71 @@ function onResult(m) {
   });
 }
 
+// ---------- Gezielt schalten und Halten zum Bestätigen ----------
+// Für Energie-Favoriten (status = "power.…"): Bietet das Spiel zur Umschalt-Aktion eine gezielte Ein/Aus-Aktion an
+// (v_power_toggle_thrusters → v_power_set_thrusters_on/off), wird diese gesendet. Ein doppelter Tipp schaltet dann
+// nichts versehentlich zurück. Ohne bekannten Zustand bleibt es bei der Umschalt-Aktion.
+function setVariant(action, on) {
+  if (!action.includes("_toggle")) return null;
+  const name = action.replace("_toggle", "_set") + (on ? "_on" : "_off");
+  return live.has(name) ? name : null;
+}
+function resolveFav(f) {
+  if (!f.status?.startsWith("power.") || !frame) return { action: f.action, off: false };
+  const st = statusOf(f.status, frame);
+  if (!st) return { action: f.action, off: false };
+  const isOn = st[1] === "on", target = setVariant(f.action, !isOn);
+  if (target) return { action: target, off: isOn };
+  if (f.action.includes("_toggle") && f.status === "power.powerplants" && powerUncertain(frame)) return { blocked: true };
+  return { action: f.action, off: isOn && f.action.includes("_toggle") };  // nur Umschalten kann ausschalten
+}
+// Haltezeit: folgenschwere Aktionen 2 s, Ausschalten 1 s, sonst sofort
+const holdNeed = (f, r) => (CONFIRM.has(r.action) || CONFIRM.has(f.action) ? 2000 : r.off ? 1000 : 0);
+function fireFav(f, r) {
+  if (r.blocked) { log(t("log.power_uncertain", { action: f.action }), "warn"); return; }
+  trigger(r.action, f.hold_ms, holdNeed(f, r) > 0);
+}
+function attachHold(b, f) {
+  let start = 0, plan = null, timer = 0, fired = false;
+  const reset = () => { clearTimeout(timer); b.classList.remove("holding", "ready"); start = 0; plan = null; };
+  b.addEventListener("pointerdown", (e) => {
+    if (b.disabled || e.button > 0) return;
+    plan = resolveFav(f); fired = false;
+    const need = holdNeed(f, plan);
+    if (!need) { plan = null; return; }
+    start = performance.now(); b.style.setProperty("--hold", need + "ms");
+    void b.offsetWidth; b.classList.add("holding");
+    timer = setTimeout(() => b.classList.add("ready"), need);
+  });
+  b.addEventListener("pointerup", () => {
+    if (!plan) return;
+    const need = holdNeed(f, plan), held = performance.now() - start, before = plan;
+    reset(); fired = true;
+    if (held < need) { log(t("log.hold", { action: before.action || f.action, s: need / 1000 }), "warn"); return; }
+    if (held > 6500) { log(t("log.hold_expired", { action: before.action || f.action }), "warn"); return; }
+    const now = resolveFav(f);  // Zustand darf sich während des Haltens nicht geändert haben
+    if (now.action !== before.action || now.blocked) { log(t("log.hold_changed", { action: f.action }), "warn"); return; }
+    fireFav(f, now);
+  });
+  for (const ev of ["pointerleave", "pointercancel"]) b.addEventListener(ev, () => { if (plan) { reset(); fired = true; } });
+  b.onclick = () => {
+    if (fired) { fired = false; return; }  // bereits über pointerup behandelt
+    const r = resolveFav(f), need = holdNeed(f, r);
+    if (need) { log(t("log.hold", { action: r.action || f.action, s: need / 1000 }), "warn"); return; }
+    fireFav(f, r);
+  };
+}
+
+// Langes Drücken öffnet auf Android/Chrome sonst das Kontextmenü des Browsers (und bricht das Halten ab)
+document.addEventListener("contextmenu", (e) => { if (e.target instanceof Element && e.target.closest("button, .tab")) e.preventDefault(); });
+
 function favButton(f) {
   const b = document.createElement("button");
   b.className = "act"; b.dataset.action = f.action; b.dataset.status = f.status || "";
   b.disabled = !live.has(f.action);
   b.title = f.action + (b.disabled ? t("fav.unavailable_title") : "");
   b.innerHTML = `<span class="t">${esc(pick(f.label))}</span><span class="s">${b.disabled ? esc(t("fav.unavailable")) : ""}</span>` + (f.key ? `<kbd>${esc(f.key.toUpperCase())}</kbd>` : "");
-  b.onclick = () => trigger(f.action, f.hold_ms);
+  attachHold(b, f); b._fav = f;
   return b;
 }
 
@@ -347,7 +418,7 @@ document.addEventListener("keydown", (e) => {
   if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.target instanceof HTMLInputElement) return;
   const f = favorites.find((x) => x.key && x.key === e.key.toLowerCase());
-  if (f) { e.preventDefault(); trigger(f.action, f.hold_ms); }
+  if (f) { e.preventDefault(); const r = resolveFav(f); if (r.blocked) fireFav(f, r); else trigger(r.action, f.hold_ms); }
 });
 
 function updateFavStatus() {
@@ -357,6 +428,8 @@ function updateFavStatus() {
     const s = b.querySelector(".s");
     s.textContent = st ? st[0] : (b.dataset.status ? "–" : "");
     s.className = "s " + (st ? st[1] : "");
+    const f = b._fav, need = f ? holdNeed(f, resolveFav(f)) : 0;
+    if (need) s.insertAdjacentHTML("beforeend", ` <span class="hold">· ${esc(t("hold.label", { s: need / 1000 }))}</span>`);
   });
 }
 

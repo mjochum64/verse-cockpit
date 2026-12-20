@@ -3,6 +3,22 @@
 All notable changes to this project are documented here. Versions follow [Semantic Versioning](https://semver.org/);
 while the version is `0.x`, the project is in beta and anything may change.
 
+## [Unreleased]
+
+### Changed
+
+- **Hold to confirm** on favorite buttons: self-destruct, eject, emergency exit and "all power off" need a 2-second hold,
+  switching a power favorite off needs a 1-second hold. Releasing outside the button cancels. Hotkeys and the "All
+  actions" list keep the confirmation dialog.
+- **Dedicated on/off actions:** for power favorites the panel sends the game's dedicated on/off action when one exists
+  (for example `v_power_set_thrusters_on`/`_off`) instead of the toggle, so a double tap cannot switch back.
+- **Boarding guard:** when the PWR warning light shows "off" while the power plant still reports "on", the panel shows
+  power as off and never sends a power toggle.
+
+### Confirmed in the game
+
+- The performance logger works with the real game, also while the panel is running at the same time.
+
 ## [0.2.0] – 2026-12-19
 
 Tablet layout for the cockpit panel.

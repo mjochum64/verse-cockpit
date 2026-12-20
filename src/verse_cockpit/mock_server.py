@@ -40,6 +40,12 @@ MOCK_ACTIONS = [
     ("v_power_toggle_shields", "spaceship_power", False),
     ("v_power_toggle_weapons", "spaceship_power", False),
     ("v_power_toggle_thrusters", "spaceship_power", False),
+    ("v_power_set_thrusters_on", "spaceship_power", False),
+    ("v_power_set_thrusters_off", "spaceship_power", False),
+    ("v_power_set_shields_on", "spaceship_power", False),
+    ("v_power_set_shields_off", "spaceship_power", False),
+    ("v_power_set_weapons_on", "spaceship_power", False),
+    ("v_power_set_weapons_off", "spaceship_power", False),
     ("v_toggle_qdrive_engagement", "spaceship_quantum", False),
     ("v_toggle_docking_request", "spaceship_docking", False),
     ("v_invoke_ping", "spaceship_radar", True),
@@ -86,6 +92,10 @@ class Sim:
         }
         if name in toggles:
             setattr(self, toggles[name], not getattr(self, toggles[name]))
+        elif name.startswith("v_power_set_") and name.rsplit("_", 2)[-2] in ("thrusters", "shields", "weapons"):
+            # gezielte Aktionen, wie sie das Spiel anbietet (Alpha 5.0.0): v_power_set_<system>_on/off
+            attr = {"thrusters": "engines_on", "shields": "shields_on", "weapons": "weapons_on"}[name.rsplit("_", 2)[-2]]
+            setattr(self, attr, name.endswith("_on"))
         elif name == "v_deploy_landing_system":
             self.gear_deployed = True
         elif name == "v_ifcs_reset_gmeter_max":
