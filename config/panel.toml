@@ -13,7 +13,8 @@
 #           ifcs.<coupled|esp|gravity_compensation|g_safe|cruise_mode|speed_limiter|proximity_assist|stability|core|...>
 # hold_ms : optional, nur für „haltbare“ Aktionen (max. 10000)
 # tab     : optional, zeigt den Button zusätzlich in einem oder mehreren Tabs des Panels:
-#           flight, quantum, systems, pilot. Ein Tab: tab = "flight", mehrere: tab = ["flight", "quantum"]
+#           flight, systems, onfoot. Ein Tab: tab = "flight", mehrere: tab = ["flight", "systems"]
+#           (frühere Namen bis 0.5.1: quantum → flight, pilot → onfoot)
 #
 # Namen geprüft gegen die Aktionsliste des Spiels (SC Alpha 5.0.0, 191 Aktionen, 2026-12-19).
 # Favoriten, die das Spiel nicht kennt, erscheinen ausgegraut.
@@ -37,14 +38,13 @@ status = "gear"
 
 [[favorite]]
 action = "v_vtol_toggle"
-tab = "flight"
 label = "VTOL"
 key = "v"
 status = "vtol"
 
 [[favorite]]
 action = "v_master_mode_set_nav"
-tab = ["flight", "quantum"]
+tab = "flight"
 label = { de = "NAV-Modus", en = "NAV mode" }
 key = "1"
 status = "master_mode:NAVIGATION"
@@ -58,7 +58,7 @@ status = "master_mode:SCM"
 
 [[favorite]]
 action = "v_toggle_qdrive_engagement"
-tab = "quantum"
+tab = "flight"
 label = "Quantum"
 key = "q"
 status = "quantum"
@@ -118,13 +118,13 @@ status = "power.engines"
 
 [[favorite]]
 action = "v_atc_request"
-tab = "pilot"
+tab = "flight"
 label = { de = "ATC-Anfrage", en = "ATC request" }
 key = "a"
 
 [[favorite]]
 action = "v_toggle_docking_request"
-tab = "pilot"
+tab = "flight"
 label = { de = "Andocken", en = "Docking" }
 key = "d"
 
@@ -142,7 +142,6 @@ key = "n"
 
 [[favorite]]
 action = "v_ifcs_reset_gmeter_max"
-tab = "flight"
 label = { de = "G-Spitze zurücksetzen", en = "Reset peak G" }
 
 # --- Alarme ---

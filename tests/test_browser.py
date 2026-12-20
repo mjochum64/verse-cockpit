@@ -300,3 +300,33 @@ def test_status_from_real_game_behaviour(page_run):
         assert r["radar"] == [None, 12.5]  # im All: keine Radarhöhe statt 3,4·10³⁸ m (undefined → None)
         assert r["toggle"] == "v_power_set_thrusters_off"  # THR an → Ausschalten, auch wenn power.engines noch false ist
     page_run(scenario)
+
+
+def test_flight_tab_shows_quantum_in_nav_and_old_tabs_still_work(page_run):
+    async def scenario(p: Page):
+        r = await p.js("""(() => {
+            const out = {};
+            showTab("quantum"); out.quantum = location.hash;
+            showTab("pilot"); out.pilot = location.hash;
+            showTab("flight");
+            const f = JSON.parse(JSON.stringify(frame)), V = f.vehicle.state;
+            V.master_mode = { mode: "VEHICLE_MASTER_MODE_SCM", spooled: true };
+            V.quantum_travel = { state: "QUANTUM_TRAVEL_STATE_IDLE" };
+            f.actor.state.location = { hierarchy: [{ display_name: "Stanton" }, { display_name: "microTech" }, { display_name: "New Babbage" }] };
+            f.actor.state.tracked_contract = { details: { title: "Job", current_objective: { text: "Fly to the station" } } };
+            renderFlight(f); out.scm = $("fl-body").textContent;
+            V.master_mode.mode = "VEHICLE_MASTER_MODE_NAVIGATION";
+            renderFlight(f); out.nav = $("fl-body").textContent;
+            V.quantum_travel = { state: "QUANTUM_TRAVEL_STATE_IDLE", spool_ratio: 0.4, calibration_ratio: 0 };
+            renderFlight(f); out.spool = $("fl-body").textContent;
+            V.quantum_travel = { state: "QUANTUM_TRAVEL_STATE_TRAVELING", eta_seconds: 75, remaining_distance_m: 2.5e9,
+                                 destination: { display_name: "Hurston" } };
+            renderFlight(f); out.travel = $("fl-body").textContent;
+            return out;
+        })()""")
+        assert r["quantum"] == "#flight" and r["pilot"] == "#onfoot"
+        assert "Fahrwerk" in r["scm"] and "microTech › New Babbage" in r["scm"] and "Ziel: Fly to the station" in r["scm"]
+        assert "Fahrwerk" not in r["nav"] and "Zustand" in r["nav"] and "Quantum-Treibstoff" in r["nav"]  # NAV im Leerlauf
+        assert "Fahrwerk" not in r["spool"] and "Spool" in r["spool"] and "40 %" in r["spool"]
+        assert "1:15" in r["travel"] and "Ankunft in" in r["travel"] and "Hurston" in r["travel"] and "2.50 Gm" in r["travel"]
+    page_run(scenario)

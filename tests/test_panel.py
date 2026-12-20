@@ -110,7 +110,7 @@ def test_websocket_sends_state_actions_and_frames(stack):
             assert {"v_lights", "v_power_toggle_thrusters", "v_power_set_thrusters_on", "v_power_set_shields_off"} <= names
             assert acts["error_code"] == ""
             fav = {f["action"]: f for f in acts["favorites"]}
-            assert fav["v_master_mode_set_nav"]["tabs"] == ["flight", "quantum"]
+            assert fav["v_master_mode_set_nav"]["tabs"] == ["flight"]
             assert isinstance(fav["v_toggle_landing_system"]["label"], dict)  # zweisprachig
             frame = (await next_msg(ws, "frame"))["frame"]
             assert frame["vehicle"]["state"]["name"]

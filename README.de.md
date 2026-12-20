@@ -21,7 +21,7 @@ Inoffizielle Werkzeuge für die lokale **Star Citizen Telemetry API** (SDK 5.0.4
 </p>
 <p align="center"><sub>Screenshots aus dem eingebauten Mock-Server (englische Oberfläche), keine echte Spielsitzung.</sub></p>
 
-- **Cockpit-Panel:** Webseite für Handy, Tablet oder Zweitrechner im Heimnetz mit Live-Status (Schiff, Quantum, Warnpanel, Pilot, Kontrakt) und Buttons/Tasten für Spielaktionen; Tabs für Flug, Quantum, Systeme und Pilot zeigen große Werte neben den passenden Buttons, ausgelegt fürs Tablet; Alarme (Banner, Ton, Sprache) bei Hunger, Durst, Quantum-Ankunft, CrimeStat, Schilden, Treibstoff, Raketen und ablaufenden Kontrakten
+- **Cockpit-Panel:** Webseite für Handy, Tablet oder Zweitrechner im Heimnetz mit Live-Status (Schiff, Quantum, Warnpanel, Pilot, Kontrakt) und Buttons/Tasten für Spielaktionen; Tabs für Flug (mit Quantum), Systeme und Zu Fuß zeigen große Werte neben den passenden Buttons, ausgelegt fürs Tablet; Alarme (Banner, Ton, Sprache) bei Hunger, Durst, Quantum-Ankunft, CrimeStat, Schilden, Treibstoff, Raketen und ablaufenden Kontrakten
 - **Session-Logger:** protokolliert Kontostand, Kontrakte (mit echtem Ergebnis aus dem `Game.log` des Spiels und geschätztem Ertrag), Orte, Quantum-Sprünge, Tode und CrimeStat
 - **Performance-Logger:** zeichnet FPS, Frametimes, Ping und Server-FPS auf und vergleicht Läufe per Label (z. B. Proton-Versionen)
 - Hilfswerkzeuge: `check`, `actions`, `trigger`, `record` sowie ein **Mock-Server** zum Testen ohne Spiel
@@ -110,9 +110,13 @@ tippen. Die Schwellen stehen unter `[alarms]` in `config/panel.toml`; `0` schalt
 Schild-Alarme entfallen, solange die Schilde ausgeschaltet sind.
 
 **Tabs:** Die Leiste links (auf schmalen Bildschirmen oben) wechselt zwischen **Übersicht** (alles auf einer Seite),
-**Flug**, **Quantum**, **Systeme** und **Pilot**. Jeder Tab zeigt große Werte neben seinen Buttons. Welche Favoriten in
-einem Tab erscheinen, legt `tab` beim Favoriten in `config/panel.toml` fest, z. B. `tab = "flight"` oder
-`tab = ["flight", "quantum"]`; die Übersicht zeigt immer alle. Der gewählte Tab wird im Browser und in der Adresse
+**Flug**, **Systeme** und **Zu Fuß**. Jeder Tab zeigt große Werte neben seinen Buttons. Der Flug-Tab umfasst auch
+Quantum: Im NAV-Modus, beim Hochfahren des Quantum-Antriebs und im Sprung zeigt er Zustand, Ziel, Spool und
+Kalibrierung sowie die Zeit bis zur Ankunft. Eine Zeile oben zeigt, wo du bist und das nächste Ziel des verfolgten
+Auftrags. **Zu Fuß** zeigt Ort, Jurisdiktion, CrimeStat, den Auftrag und deine Vitalwerte. Welche Favoriten in einem
+Tab erscheinen, legt `tab` beim Favoriten in `config/panel.toml` fest, z. B. `tab = "flight"` oder
+`tab = ["flight", "systems"]`; die Übersicht zeigt immer alle. Die Tab-Namen `quantum` und `pilot` aus früheren
+Versionen funktionieren weiter und bedeuten `flight` und `onfoot`. Der gewählte Tab wird im Browser und in der Adresse
 gespeichert, `http://<adresse>:8080/#flight` öffnet also direkt den Flug-Tab. Jedes Gerät merkt sich seinen eigenen Tab.
 
 **Tipps fürs Tablet (Android, Chrome):** Oben in der Kopfzeile auf das Vollbild-Symbol (neben der Glocke) tippen, dann

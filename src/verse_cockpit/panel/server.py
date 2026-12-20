@@ -78,12 +78,17 @@ class Pairing:
         self.pin = self.ip = None
 
 
+# Tabs bis 0.5.1: Quantum gehört jetzt zum Flug-Tab, Pilot heißt „Zu Fuß“
+TAB_ALIASES = {"quantum": "flight", "pilot": "onfoot"}
+
+
 def load_favorites(path: Path) -> list[dict]:
     if not path.is_file():
         return []
     data = tomllib.loads(path.read_text(encoding="utf-8"))
-    def _as_list(v) -> list[str]:  # tab = "flight" oder tab = ["flight", "quantum"]
-        return [str(x) for x in v] if isinstance(v, list) else ([str(v)] if v else [])
+    def _as_list(v) -> list[str]:  # tab = "flight" oder tab = ["flight", "systems"]
+        tabs = [str(x) for x in v] if isinstance(v, list) else ([str(v)] if v else [])
+        return list(dict.fromkeys(TAB_ALIASES.get(x, x) for x in tabs))  # frühere Tab-Namen umsetzen, doppelte weg
 
     favs = []
     for fav in data.get("favorite", []):
