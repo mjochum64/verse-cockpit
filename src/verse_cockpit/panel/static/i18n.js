@@ -117,7 +117,7 @@ const I18N = {
 
     // Tabs
     "tab.overview": "Übersicht", "tab.flight": "Flug", "tab.quantum": "Quantum", "tab.systems": "Systeme",
-    "tab.pilot": "Pilot", "tab.stats": "Statistik", "tab.fullscreen": "Vollbild",
+    "tab.pilot": "Pilot", "tab.fullscreen": "Vollbild",
     "alarm.btn": "Alarme", "alarm.mode.off": "aus", "alarm.mode.sound": "Ton", "alarm.mode.voice": "Sprache",
     "alarm.hint": "Antippen wechselt: aus → Ton → Ton und Sprachausgabe. Die Einstellung gilt für dieses Gerät.",
     "alarm.test": "Alarme mit Sprachausgabe aktiv", "alarm.no_voice": "Sprachausgabe ist in diesem Browser nicht verfügbar",
@@ -235,7 +235,7 @@ const I18N = {
     "unit.million": "M",
 
     "tab.overview": "Overview", "tab.flight": "Flight", "tab.quantum": "Quantum", "tab.systems": "Systems",
-    "tab.pilot": "Pilot", "tab.stats": "Statistics", "tab.fullscreen": "Fullscreen",
+    "tab.pilot": "Pilot", "tab.fullscreen": "Fullscreen",
     "alarm.btn": "Alarms", "alarm.mode.off": "off", "alarm.mode.sound": "sound", "alarm.mode.voice": "voice",
     "alarm.hint": "Tap to switch: off → sound → sound and voice. The setting applies to this device.",
     "alarm.test": "Alarms with voice output active", "alarm.no_voice": "Voice output is not available in this browser",
