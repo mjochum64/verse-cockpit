@@ -3,6 +3,14 @@
 All notable changes to this project are documented here. Versions follow [Semantic Versioning](https://semver.org/);
 while the version is `0.x`, the project is in beta and anything may change.
 
+## [Unreleased]
+
+### Added
+
+- **Continuous integration:** GitHub Actions runs the tests on Linux and Windows for every pull request and every
+  push to `main`.
+- `VC_TEST_BROWSER` sets the browser for the browser tests if it is not on the `PATH`.
+
 ## [0.4.0] – 2026-12-20
 
 Real contract outcomes from the game's `Game.log`.
@@ -154,6 +162,7 @@ First public release (beta).
 - The panel uses plain HTTP; use it only on a home network you trust.
 - Command-line output is in German.
 
+[Unreleased]: https://github.com/mjochum64/verse-cockpit/compare/v0.4.0...HEAD
 [0.4.0]: https://github.com/mjochum64/verse-cockpit/releases/tag/v0.4.0
 [0.3.0]: https://github.com/mjochum64/verse-cockpit/releases/tag/v0.3.0
 [0.2.0]: https://github.com/mjochum64/verse-cockpit/releases/tag/v0.2.0
