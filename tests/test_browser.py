@@ -192,3 +192,76 @@ def test_feedback_confirms_change_or_reports_none(page_run):
         log = await p.log()
         assert "v_invoke_ping →" in log and "bestätigt" not in log and "keine Änderung" not in log, log
     page_run(scenario)
+
+
+def test_alarms_fire_once_and_rearm(page_run):
+    async def scenario(p: Page):
+        r = await p.js("""(() => {
+            const real = checkAlarms; checkAlarms = () => {};   // Live-Frames des Mocks nicht mitzählen
+            const said = []; speechSynthesis.speak = (u) => said.push(u.text);
+            alarmMode = "voice"; alarmState = {};
+            alarmCfg = { hunger: 25, thirst: 25, quantum_arrival: 10, crimestat: true, armistice_leave: true,
+                         shields: 25, hydrogen: 20, quantum_fuel: 20, missile: true, contract_expiry: 5 };
+            const f = { game: { state: "GAME_STATE_IN_GAME" }, header: { game_time_unix_ms: Date.now() },
+              actor: { state: { crime_stat: 0, location: { armistice_zone: true } },
+                       vitals: { hunger: { current: 80, max: 100 }, thirst: { current: 80, max: 100 } } },
+              vehicle: { state: { name: "Test", flight: { instruments: { hydrogen_fuel: 0.9, quantum_fuel: 0.9 } },
+                annunciators: { shld: "ANNUNCIATOR_STATE_NOMINAL", misl: "ANNUNCIATOR_STATE_NOMINAL" },
+                power: { shield_generators: true }, shields: { level: 0.9 },
+                quantum_travel: { state: "QUANTUM_TRAVEL_STATE_IDLE" } } } };
+            const steps = [];
+            const step = (name, change) => { change(f); const n = said.length; real(f); steps.push([name, said.slice(n)]); };
+            const V = f.vehicle.state, A = f.actor;
+            step("start", () => {});
+            step("hunger low", (x) => { A.vitals.hunger.current = 20; });
+            step("hunger still low", (x) => { A.vitals.hunger.current = 22; });
+            step("hunger recovers", (x) => { A.vitals.hunger.current = 40; });
+            step("hunger low again", (x) => { A.vitals.hunger.current = 19; });
+            step("crime + armistice", (x) => { A.state.crime_stat = 1; A.state.location.armistice_zone = false; });
+            step("shields low", (x) => { V.shields.level = 0.2; });
+            step("shields recover", (x) => { V.shields.level = 0.9; });
+            step("shields off", (x) => { V.annunciators.shld = "ANNUNCIATOR_STATE_OFF"; V.shields.level = 0; });
+            step("shields spool up", (x) => { V.annunciators.shld = "ANNUNCIATOR_STATE_NOMINAL"; V.shields.level = 0.05; });
+            step("missile", (x) => { V.annunciators.misl = "ANNUNCIATOR_STATE_MAJOR_FLASHING"; });
+            step("missile still", (x) => {});
+            step("qt far", (x) => { V.quantum_travel = { state: "QUANTUM_TRAVEL_STATE_TRAVELING", eta_seconds: 30 }; });
+            step("qt near", (x) => { V.quantum_travel.eta_seconds = 9.4; });
+            step("qt nearer", (x) => { V.quantum_travel.eta_seconds = 5; });
+            step("contract", (x) => { A.state.tracked_contract = { details: { contract_id: "c1", title: "Job",
+                                        ends_at_unix_ms: Date.now() + 4 * 60000 } }; });
+            step("contract again", (x) => {});
+            step("hydrogen", (x) => { V.flight.instruments.hydrogen_fuel = 0.15; });
+            alarmCfg.thirst = 0;
+            step("thirst disabled", (x) => { A.vitals.thirst.current = 5; });
+            const banner = { text: $("alarm").textContent, cls: $("alarm").className, hidden: $("alarm").hidden };
+            checkAlarms = real; alarmMode = "off";
+            return { steps, banner, log: $("log").textContent };
+        })()""")
+        got = dict((name, said) for name, said in r["steps"])
+        assert got == {
+            "start": [], "hunger low": ["Hunger: Nahrung bei 20 %"], "hunger still low": [], "hunger recovers": [],
+            "hunger low again": ["Hunger: Nahrung bei 19 %"],
+            "crime + armistice": ["CrimeStat gestiegen auf 1", "Armistice-Zone verlassen"],
+            "shields low": ["Schilde bei 20 %"], "shields recover": [], "shields off": [], "shields spool up": [],
+            "missile": ["Raketenwarnung!"], "missile still": [],
+            "qt far": [], "qt near": ["Quantum-Ankunft in 9 Sekunden"], "qt nearer": [],
+            "contract": ["Kontrakt läuft in 4 Minuten ab: Job"], "contract again": [],
+            "hydrogen": ["Wasserstoff bei 15 %"], "thirst disabled": [],
+        }, got
+        assert r["banner"] == {"text": "Wasserstoff bei 15 %", "cls": "warn", "hidden": False}
+        assert "Raketenwarnung!" in r["log"]
+    page_run(scenario)
+
+
+def test_alarm_button_cycles_and_is_remembered(page_run):
+    async def scenario(p: Page):
+        r = await p.js("""(() => {
+            const said = []; speechSynthesis.speak = (u) => said.push(u.text);
+            alarmMode = "off"; renderAlarmMode();
+            const seen = [];
+            for (let i = 0; i < 3; i++) { $("alarm-mode").click(); seen.push([$("alarm-mode").textContent, localStorage.getItem("sc_alarm_mode")]); }
+            return { seen, said };
+        })()""")
+        assert r["seen"] == [["AlarmeTon", "sound"], ["AlarmeSprache", "voice"], ["Alarmeaus", "off"]]
+        assert r["said"] == ["Alarme mit Sprachausgabe aktiv"]
+    page_run(scenario)

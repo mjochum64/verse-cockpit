@@ -3,6 +3,21 @@
 All notable changes to this project are documented here. Versions follow [Semantic Versioning](https://semver.org/);
 while the version is `0.x`, the project is in beta and anything may change.
 
+## [Unreleased]
+
+### Added
+
+- **Alarms in the panel:** banner, log entry and optional sound and voice output for low hunger or thirst, quantum
+  arrival, rising CrimeStat, leaving an armistice zone, low shields, hydrogen or quantum fuel, missile warnings and
+  the tracked contract expiring soon. Each alarm fires once and again only after the value has recovered.
+- **Alarms** button in the panel bar: off, sound, or sound and voice, stored per device; plays a test sound.
+- `[alarms]` section in `config/panel.toml` with the thresholds.
+
+### Changed
+
+- On short browser windows (up to 600 px high, such as a tablet without fullscreen) the tab buttons are slightly
+  lower, so the bar fits without scrolling.
+
 ## [0.4.1] – 2026-12-20
 
 Windows fix and automated tests on Linux and Windows.
@@ -176,6 +191,7 @@ First public release (beta).
 - The panel uses plain HTTP; use it only on a home network you trust.
 - Command-line output is in German.
 
+[Unreleased]: https://github.com/mjochum64/verse-cockpit/compare/v0.4.1...HEAD
 [0.4.1]: https://github.com/mjochum64/verse-cockpit/releases/tag/v0.4.1
 [0.4.0]: https://github.com/mjochum64/verse-cockpit/releases/tag/v0.4.0
 [0.3.0]: https://github.com/mjochum64/verse-cockpit/releases/tag/v0.3.0

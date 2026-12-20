@@ -71,3 +71,24 @@ def test_tab_accepts_text_or_list(tmp_path):
                     '[[favorite]]\naction = "v_b"\ntab = ["flight", "quantum"]\n\n'
                     '[[favorite]]\naction = "v_c"\n', encoding="utf-8")
     assert [f["tabs"] for f in load_favorites(toml)] == [["flight"], ["flight", "quantum"], []]
+
+
+def test_alarm_texts_and_config():
+    from verse_cockpit.panel.server import ALARM_DEFAULTS, load_alarms
+    blocks = _i18n_blocks()
+    for lang in ("de", "en"):
+        missing = [k for k in ALARM_DEFAULTS if f"alarm.{k}" not in blocks[lang]]
+        assert missing == [], (lang, missing)
+    assert load_alarms(ROOT / "config/panel.toml") == ALARM_DEFAULTS  # Beispielwerte = Defaults
+
+
+def test_alarm_config_ignores_bad_values(tmp_path):
+    from verse_cockpit.panel.server import ALARM_DEFAULTS, load_alarms
+    toml = tmp_path / "panel.toml"
+    toml.write_text('[alarms]\nhunger = 0\nthirst = "viel"\nmissile = false\nshields = -5\nunknown = 3\ncrimestat = 1\n',
+                    encoding="utf-8")
+    got = load_alarms(toml)
+    assert (got["hunger"], got["missile"]) == (0, False)
+    assert (got["thirst"], got["shields"], got["crimestat"]) == (ALARM_DEFAULTS["thirst"], ALARM_DEFAULTS["shields"], True)
+    assert "unknown" not in got
+    assert load_alarms(tmp_path / "missing.toml") == ALARM_DEFAULTS
