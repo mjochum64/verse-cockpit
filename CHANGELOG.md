@@ -5,6 +5,14 @@ while the version is `0.x`, the project is in beta and anything may change.
 
 ## [Unreleased]
 
+### Added
+
+- **Alarms in the panel:** banner, log entry and optional sound and voice output for low hunger or thirst, quantum
+  arrival, rising CrimeStat, leaving an armistice zone, low shields, hydrogen or quantum fuel, missile warnings and
+  the tracked contract expiring soon. Each alarm fires once and again only after the value has recovered.
+- **Alarm** switch in the panel header (🔔/🔕): off, sound, or sound and voice, stored per device; plays a test sound.
+- `[alarms]` section in `config/panel.toml` with the thresholds.
+
 ### Changed
 
 - `verse-cockpit` without a command shows a short overview of the main commands and what is still missing in the

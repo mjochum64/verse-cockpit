@@ -100,14 +100,43 @@ def load_favorites(path: Path) -> list[dict]:
     return favs
 
 
+# Alarm-Schwellen: Prozent (0 = aus), Sekunden, Minuten oder an/aus. Überschreibbar unter [alarms] in panel.toml.
+ALARM_DEFAULTS = {
+    "hunger": 25, "thirst": 25,               # % – Warnung, wenn der Wert darunter fällt
+    "quantum_arrival": 10,                    # s vor der Ankunft
+    "crimestat": True, "armistice_leave": True,
+    "shields": 25,                            # % Gesamtschild
+    "hydrogen": 20, "quantum_fuel": 20,       # % Treibstoff
+    "missile": True,                          # Warnlicht Rakete
+    "contract_expiry": 5,                     # min vor Ablauf des verfolgten Kontrakts
+}
+
+
+def load_alarms(path: Path) -> dict:
+    """[alarms] aus panel.toml mit Defaults zusammenführen; unbekannte Schlüssel und falsche Typen werden ignoriert."""
+    alarms = dict(ALARM_DEFAULTS)
+    data = tomllib.loads(path.read_text(encoding="utf-8")).get("alarms", {}) if path.is_file() else {}
+    for key, value in data.items():
+        default = ALARM_DEFAULTS.get(key)
+        if isinstance(default, bool) and isinstance(value, bool):
+            alarms[key] = value
+        elif isinstance(default, int) and not isinstance(default, bool) and isinstance(value, (int, float)) \
+                and not isinstance(value, bool) and value >= 0:
+            alarms[key] = value
+        else:
+            print(f"[panel] [alarms] {key} = {value!r} ignoriert")
+    return alarms
+
+
 class Panel:
     def __init__(self, client: TelemetryClient, token: str, favorites: list[dict], logger=None,
-                 session_db: Path | None = None):
+                 session_db: Path | None = None, alarms: dict | None = None):
         self.client = client
         self.session_db = session_db  # Quelle der Statistik-Seite (auch ohne --log lesbar)
         self.logger = logger  # optional: SessionLogger, bekommt jeden Frame
         self.token = token
         self.favorites = favorites
+        self.alarms = alarms if alarms is not None else dict(ALARM_DEFAULTS)
         self.sockets: set[web.WebSocketResponse] = set()
         self.frame = None
         self.frame_seq_sent = -1
@@ -263,7 +292,7 @@ class Panel:
         await self._broadcast(self._actions_msg())
 
     def _actions_msg(self) -> dict:
-        return {"type": "actions", "actions": self.actions, "favorites": self.favorites,
+        return {"type": "actions", "actions": self.actions, "favorites": self.favorites, "alarms": self.alarms,
                 "error": self.actions_error, "error_code": self.actions_error_code}
 
     def _set_conn(self, state: str, detail: str, code: str = "") -> None:
@@ -342,7 +371,7 @@ async def run(client: TelemetryClient, host: str, port: int, token: str, favorit
         logger = SessionLogger(session_db)
         print(f"[panel] Session-Logging aktiv → {session_db}")
         log_task = start_gamelog(logger, game_dir)
-    panel = Panel(client, token, load_favorites(favorites_path), logger, session_db)
+    panel = Panel(client, token, load_favorites(favorites_path), logger, session_db, load_alarms(favorites_path))
     app = web.Application()
     app.router.add_get("/", panel.index)
     app.router.add_get("/ws", panel.ws)

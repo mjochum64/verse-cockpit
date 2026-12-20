@@ -27,7 +27,8 @@ Unofficial tools for the local **Star Citizen telemetry API** (`GameTelemetrySer
 - **Cockpit panel:** a web page for a phone, tablet or second computer on your home network. It shows live ship,
   quantum, warning-panel, pilot and contract status, and has buttons and hotkeys that trigger game actions.
   Tabs for flight, quantum, systems and pilot show large values next to the matching buttons, sized for a tablet.
-  The interface is in English and German.
+  Alarms (banner, sound, voice) warn about hunger, thirst, quantum arrival, CrimeStat, shields, fuel, missiles and
+  expiring contracts. The interface is in English and German.
 - **Session logger:** records your balance, contracts (with the real outcome from the game's `Game.log` and an
   estimated reward), locations, quantum jumps, deaths and CrimeStat. A statistics page in the panel shows the results.
 - **Performance logger:** records FPS, frame times, ping and server FPS. You give each run a label (for example a
@@ -136,6 +137,14 @@ then follows the light and never sends a power toggle.
 status changes, the log shows "confirmed" and the button border turns green; otherwise it shows "no change reported"
 and the border turns yellow. That is not necessarily an error: the game accepts some actions without a reported state
 change. The panel never resends an action by itself.
+
+**Alarms:** the panel shows a banner and a log entry when hunger or thirst drop low, shortly before a quantum jump
+ends, when your CrimeStat rises, when you leave an armistice zone, when shields, hydrogen or quantum fuel drop low, on
+a missile warning, and a few minutes before the tracked contract expires. Each alarm fires once and again only after
+the value has recovered. The bell switch (🔔/🔕) in the header switches sound and voice for this device:
+off → sound → sound and voice (the browser's own speech output); tapping it plays a test sound. Browsers allow sound
+only after a tap, so tap the panel once after loading it. Thresholds are set under `[alarms]` in
+`config/panel.toml`; `0` turns a threshold alarm off. Shield alarms are skipped while shields are switched off.
 
 **Tabs:** the bar on the left (at the top on narrow screens) switches between **Overview** (everything on one
 page), **Flight**, **Quantum**, **Systems** and **Pilot**. Each tab shows large values next to its buttons. To choose

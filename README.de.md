@@ -21,7 +21,7 @@ Inoffizielle Werkzeuge für die lokale **Star Citizen Telemetry API** (SDK 5.0.4
 </p>
 <p align="center"><sub>Screenshots aus dem eingebauten Mock-Server (englische Oberfläche), keine echte Spielsitzung.</sub></p>
 
-- **Cockpit-Panel:** Webseite für Handy, Tablet oder Zweitrechner im Heimnetz mit Live-Status (Schiff, Quantum, Warnpanel, Pilot, Kontrakt) und Buttons/Tasten für Spielaktionen; Tabs für Flug, Quantum, Systeme und Pilot zeigen große Werte neben den passenden Buttons, ausgelegt fürs Tablet
+- **Cockpit-Panel:** Webseite für Handy, Tablet oder Zweitrechner im Heimnetz mit Live-Status (Schiff, Quantum, Warnpanel, Pilot, Kontrakt) und Buttons/Tasten für Spielaktionen; Tabs für Flug, Quantum, Systeme und Pilot zeigen große Werte neben den passenden Buttons, ausgelegt fürs Tablet; Alarme (Banner, Ton, Sprache) bei Hunger, Durst, Quantum-Ankunft, CrimeStat, Schilden, Treibstoff, Raketen und ablaufenden Kontrakten
 - **Session-Logger:** protokolliert Kontostand, Kontrakte (mit echtem Ergebnis aus dem `Game.log` des Spiels und geschätztem Ertrag), Orte, Quantum-Sprünge, Tode und CrimeStat
 - **Performance-Logger:** zeichnet FPS, Frametimes, Ping und Server-FPS auf und vergleicht Läufe per Label (z. B. Proton-Versionen)
 - Hilfswerkzeuge: `check`, `actions`, `trigger`, `record` sowie ein **Mock-Server** zum Testen ohne Spiel
@@ -99,6 +99,15 @@ das Warnlicht PWR „aus“ zeigt; das Panel folgt dann dem Warnlicht und sendet
 sich der Status, steht im Protokoll „bestätigt“ und der Rahmen des Buttons wird grün; sonst „keine Änderung gemeldet“
 mit gelbem Rahmen. Das ist nicht unbedingt ein Fehler: Manche Aktionen nimmt das Spiel an, ohne dass sich ein gemeldeter
 Zustand ändert. Das Panel sendet eine Aktion nie von selbst erneut.
+
+**Alarme:** Das Panel zeigt ein Banner und einen Protokolleintrag, wenn Hunger oder Durst niedrig werden, kurz vor
+dem Ende eines Quantum-Sprungs, wenn der CrimeStat steigt, beim Verlassen einer Armistice-Zone, wenn Schilde,
+Wasserstoff oder Quantum-Treibstoff niedrig werden, bei einer Raketenwarnung und einige Minuten vor Ablauf des
+verfolgten Kontrakts. Jeder Alarm kommt einmal und erst wieder, wenn sich der Wert erholt hat. Der Glocken-Schalter
+(🔔/🔕) in der Kopfzeile schaltet Ton und Sprache für dieses Gerät: aus → Ton → Ton und Sprachausgabe (die des Browsers);
+beim Antippen kommt ein Probeton. Browser erlauben Ton erst nach einer Berührung, also nach dem Laden einmal ins Panel
+tippen. Die Schwellen stehen unter `[alarms]` in `config/panel.toml`; `0` schaltet einen Schwellen-Alarm aus.
+Schild-Alarme entfallen, solange die Schilde ausgeschaltet sind.
 
 **Tabs:** Die Leiste links (auf schmalen Bildschirmen oben) wechselt zwischen **Übersicht** (alles auf einer Seite),
 **Flug**, **Quantum**, **Systeme** und **Pilot**. Jeder Tab zeigt große Werte neben seinen Buttons. Welche Favoriten in

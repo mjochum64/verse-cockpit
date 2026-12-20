@@ -143,3 +143,19 @@ key = "n"
 action = "v_ifcs_reset_gmeter_max"
 tab = "flight"
 label = { de = "G-Spitze zurücksetzen", en = "Reset peak G" }
+
+# --- Alarme ---
+# Das Panel meldet diese Ereignisse als Banner und im Protokoll; Ton und Sprachausgabe schaltest du je Gerät
+# mit dem Glocken-Schalter (🔔/🔕) oben in der Kopfzeile ein. Zahlen: 0 schaltet den Alarm aus. Fehlende Werte: Default.
+
+[alarms]
+hunger = 25            # % Hunger: Warnung, wenn der Wert darunter fällt
+thirst = 25            # % Durst
+quantum_arrival = 10   # Sekunden vor der Ankunft eines Quantum-Sprungs
+crimestat = true       # CrimeStat steigt
+armistice_leave = true # Armistice-Zone verlassen
+shields = 25           # % Gesamtschild (nicht bei ausgeschalteten Schilden)
+hydrogen = 20          # % Wasserstoff
+quantum_fuel = 20      # % Quantum-Treibstoff
+missile = true         # Raketenwarnung
+contract_expiry = 5    # Minuten vor Ablauf des verfolgten Kontrakts
