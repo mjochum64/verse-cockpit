@@ -52,7 +52,7 @@
   button.act kbd { position: absolute; top: 6px; right: 8px; font: 11px ui-monospace, monospace; color: var(--dim); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
   button.act.flash-ok { border-color: var(--ok); } button.act.flash-bad { border-color: var(--bad); }
   /* Halten zum Bestätigen: Füllung läuft in --hold Millisekunden voll */
-  button.act { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  button, .tab { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
   button.act::before { content: ""; position: absolute; inset: 0; width: 0; border-radius: 8px; background: #3aa0ff33; pointer-events: none; }
   button.act.holding::before { width: 100%; transition: width var(--hold, 1000ms) linear; }
   button.act.holding.ready { border-color: var(--warn); }
@@ -350,7 +350,6 @@ function attachHold(b, f) {
     fireFav(f, now);
   });
   for (const ev of ["pointerleave", "pointercancel"]) b.addEventListener(ev, () => { if (plan) { reset(); fired = true; } });
-  b.addEventListener("contextmenu", (e) => { if (plan) e.preventDefault(); });  // langes Drücken auf Android
   b.onclick = () => {
     if (fired) { fired = false; return; }  // bereits über pointerup behandelt
     const r = resolveFav(f), need = holdNeed(f, r);
@@ -358,6 +357,9 @@ function attachHold(b, f) {
     fireFav(f, r);
   };
 }
+
+// Langes Drücken öffnet auf Android/Chrome sonst das Kontextmenü des Browsers (und bricht das Halten ab)
+document.addEventListener("contextmenu", (e) => { if (e.target instanceof Element && e.target.closest("button, .tab")) e.preventDefault(); });
 
 function favButton(f) {
   const b = document.createElement("button");
