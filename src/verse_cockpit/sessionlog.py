@@ -5,8 +5,10 @@ Gespeichert wird nur bei Änderungen, in SQLite (lokal, Lizenz §5). Der Spieler
 Grenzen der API (siehe docs/api-overview.md):
 - Nur der *verfolgte* Kontrakt ist sichtbar.
 - Ob ein Kontrakt abgeschlossen oder abgebrochen wurde, meldet die API nicht. Der Logger schätzt das.
+  Liest das Panel das Game.log mit (feed_log), kommen alle angenommenen Aufträge und ihr echtes Ergebnis dazu.
+  Log und Telemetrie werden über Titel und Zeit zusammengeführt; die IDs unterscheiden sich.
 - Belohnungen werden nicht gemeldet. Der Logger ordnet Kontostand-Anstiege rund um das Kontraktende zu
-  (CONTRACT_PAY_BEFORE s davor bis CONTRACT_PAY_AFTER s danach).
+  (CONTRACT_PAY_BEFORE s davor bis CONTRACT_PAY_AFTER s danach), aber nur, wenn genau ein Kontrakt in Frage kommt.
 """
 
 import sqlite3
@@ -14,6 +16,7 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from . import gamelog
 from .proto import types_pb2
 
 T = types_pb2
@@ -24,6 +27,16 @@ COMMIT_INTERVAL = 5.0
 OUTCOME_DONE = "vermutlich abgeschlossen"
 OUTCOME_UNCLEAR = "beendet, unklar"
 OUTCOME_OPEN = "offen bei Sitzungsende"
+# Aus dem Game.log, also sicher
+OUTCOME_COMPLETED = "abgeschlossen"
+OUTCOME_ABANDONED = "abgebrochen"
+OUTCOME_FAILED = "fehlgeschlagen"
+OUTCOME_WITHDRAWN = "zurückgezogen"
+LOG_OUTCOMES = {gamelog.COMPLETED: OUTCOME_COMPLETED, gamelog.ABANDONED: OUTCOME_ABANDONED,
+                gamelog.FAILED: OUTCOME_FAILED, gamelog.WITHDRAWN: OUTCOME_WITHDRAWN}
+FINAL_OUTCOMES = tuple(LOG_OUTCOMES.values())
+_FINAL_SQL = "(" + ",".join(f"'{o}'" for o in FINAL_OUTCOMES) + ")"
+MATCH_WINDOW = 15.0  # s: Log-Ende und Verschwinden des verfolgten Kontrakts gelten als dasselbe Ereignis
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sessions (
@@ -59,7 +72,9 @@ CREATE TABLE IF NOT EXISTS contracts (
     uec_end INTEGER,
     reward_estimate INTEGER NOT NULL DEFAULT 0,
     location_start TEXT,
-    location_end TEXT
+    location_end TEXT,
+    log_mission_id TEXT,               -- MissionId aus dem Game.log (nicht dieselbe wie contract_id)
+    log_final INTEGER                  -- 1: Ergebnis aus EndMission (hat Vorrang vor MissionEnded)
 );
 CREATE TABLE IF NOT EXISTS contract_steps (
     contract_row INTEGER NOT NULL,
@@ -104,7 +119,15 @@ def open_db(path: Path) -> sqlite3.Connection:
     path.parent.mkdir(parents=True, exist_ok=True)
     db = sqlite3.connect(path)
     db.executescript(SCHEMA)
+    cols = {r[1] for r in db.execute("PRAGMA table_info(contracts)")}
+    for col, typ in (("log_mission_id", "TEXT"), ("log_final", "INTEGER")):  # ältere Datenbanken
+        if col not in cols:
+            db.execute(f"ALTER TABLE contracts ADD COLUMN {col} {typ}")
     return db
+
+
+def _same_title(a: str | None, b: str | None) -> bool:
+    return bool(a and b) and a.strip().casefold() == b.strip().casefold()
 
 
 @dataclass
@@ -148,6 +171,7 @@ class SessionLogger:
         self.s = _State()
         self.last_ts = 0.0
         self.last_commit = time.monotonic()
+        self._log_backlog: list = []  # Log-Ereignisse vor Sitzungsbeginn
 
     # ---- Hilfen ------------------------------------------------------------
     def _x(self, sql: str, params: tuple = ()) -> int:
@@ -159,6 +183,9 @@ class SessionLogger:
     def _start_session(self, ts: float) -> None:
         self.session_id = self._x("INSERT INTO sessions(started_at) VALUES (?)", (ts,))
         print(f"[session] Sitzung {self.session_id} gestartet → {self.db_path}")
+        backlog, self._log_backlog = self._log_backlog, []
+        for ev in backlog:
+            self.feed_log(ev)
 
     # ---- Frame-Verarbeitung -------------------------------------------------
     def feed(self, frame) -> None:
@@ -217,15 +244,17 @@ class SessionLogger:
         row = self._x("INSERT INTO balance VALUES (?,?,?,?,?,NULL)", (sid, ts, uec, delta, self._loc()))
         self.db.execute("UPDATE sessions SET uec_end = ? WHERE id = ?", (uec, sid))
         if delta and delta > 0:
-            if self.s.pending:  # Einnahme kurz nach einem Kontraktende → diesem Kontrakt zuordnen
-                self._attribute(self.s.pending[-1].row, delta, row)
-            else:
+            rows = {p.row for p in self.s.pending}
+            if len(rows) == 1:  # Einnahme kurz nach genau einem Kontraktende → diesem Kontrakt zuordnen
+                self._attribute(rows.pop(), delta, row)
+            elif not rows:
                 self.s.recent_income.append((ts, delta, row))
         self.s.recent_income = [x for x in self.s.recent_income if ts - x[0] <= CONTRACT_PAY_BEFORE]
 
     def _attribute(self, contract_row: int, amount: int, balance_row: int) -> None:
         self.db.execute(
-            "UPDATE contracts SET reward_estimate = reward_estimate + ?, outcome = ? WHERE id = ?",
+            f"""UPDATE contracts SET reward_estimate = reward_estimate + ?,
+                   outcome = CASE WHEN outcome IN {_FINAL_SQL} THEN outcome ELSE ? END WHERE id = ?""",
             (amount, OUTCOME_DONE, contract_row),
         )
         self.db.execute("UPDATE balance SET contract_row = ? WHERE rowid = ?", (contract_row, balance_row))
@@ -253,6 +282,11 @@ class SessionLogger:
         if cur and cur.key != key:
             self._end_contract(ts)
             cur = None
+        if cur is None and (row := self._log_row_for(d.title, ts)):
+            self.db.execute("UPDATE contracts SET contract_id = ?, giver = ? WHERE id = ?",
+                            (d.contract_id or None, d.giver_name or None, row))
+            cur = self.s.contract = _Contract(row=row, key=key)
+            print(f"[session] Kontrakt verfolgt: {d.title}")
         if cur is None:
             row = self._x(
                 """INSERT INTO contracts(session_id, contract_id, title, giver, first_seen, last_seen,
@@ -274,17 +308,95 @@ class SessionLogger:
     def _end_contract(self, ts: float) -> None:
         cur = self.s.contract
         self.s.contract = None
+        final = self.db.execute("SELECT outcome FROM contracts WHERE id = ?", (cur.row,)).fetchone()[0]
+        if final in FINAL_OUTCOMES:  # das Log war schneller: Ergebnis steht schon fest
+            self.db.execute("UPDATE contracts SET last_seen = ?, uec_end = ?, location_end = COALESCE(location_end, ?) WHERE id = ?",
+                            (ts, self.s.uec, self._loc(), cur.row))
+            return
         outcome = OUTCOME_DONE if cur.total and cur.completed >= cur.total else OUTCOME_UNCLEAR
         self.db.execute(
             "UPDATE contracts SET ended_at = ?, outcome = ?, uec_end = ?, location_end = ? WHERE id = ?",
             (ts, outcome, self.s.uec, self._loc(), cur.row),
         )
-        for its, amount, brow in self.s.recent_income:  # Auszahlung kam kurz *vor* dem Verschwinden
-            if ts - its <= CONTRACT_PAY_BEFORE:
-                self._attribute(cur.row, amount, brow)
-        self.s.recent_income.clear()
-        self.s.pending.append(_Pending(cur.row, ts))
+        self._pay_window(cur.row, ts)
         print(f"[session] Kontrakt beendet ({outcome}): {cur.key[1]}")
+
+    def _pay_window(self, row: int, ts: float) -> None:
+        """Einnahmen kurz vor dem Ende zuordnen und das Fenster für spätere Einnahmen öffnen."""
+        if not any(p.row == row for p in self.s.pending):
+            for its, amount, brow in self.s.recent_income:  # Auszahlung kam kurz vor dem Ende (oder vor der Logzeile)
+                if -CONTRACT_PAY_AFTER <= ts - its <= CONTRACT_PAY_BEFORE:
+                    self._attribute(row, amount, brow)
+            self.s.recent_income.clear()
+            self.s.pending.append(_Pending(row, ts))
+
+    # ---- Game.log ------------------------------------------------------------
+    def _log_row_for(self, title: str, ts: float) -> int | None:
+        """Offene, aus dem Log angelegte Zeile dieser Sitzung mit gleichem Titel (noch ohne Telemetrie)."""
+        rows = self.db.execute(
+            "SELECT id, title FROM contracts WHERE session_id = ? AND log_mission_id IS NOT NULL AND contract_id IS NULL "
+            "AND ended_at IS NULL AND first_seen <= ? ORDER BY first_seen DESC", (self.session_id, ts + MATCH_WINDOW)).fetchall()
+        return next((r[0] for r in rows if _same_title(r[1], title)), None)
+
+    def feed_log(self, ev) -> None:
+        """Ereignis aus dem Game.log (gamelog.LogEvent) übernehmen."""
+        if self.session_id is None:
+            self._log_backlog.append(ev)
+            return
+        if ev.kind == "accepted":
+            self._log_accepted(ev)
+        elif ev.kind == "ended":
+            self._log_ended(ev)
+
+    def _log_accepted(self, ev) -> None:
+        if self.db.execute("SELECT 1 FROM contracts WHERE log_mission_id = ?", (ev.mission_id,)).fetchone():
+            return  # schon bekannt (z. B. Panel neu gestartet, Log von vorn gelesen)
+        cur = self.s.contract
+        if cur and _same_title(cur.key[1], ev.title):
+            row_mid = self.db.execute("SELECT log_mission_id FROM contracts WHERE id = ?", (cur.row,)).fetchone()[0]
+            if row_mid is None:  # Telemetrie war schneller: verfolgten Kontrakt verknüpfen
+                self.db.execute("UPDATE contracts SET log_mission_id = ?, first_seen = MIN(first_seen, ?) WHERE id = ?",
+                                (ev.mission_id, ev.ts, cur.row))
+                return
+        self._x("""INSERT INTO contracts(session_id, title, first_seen, last_seen, uec_start, location_start, log_mission_id)
+                   VALUES (?,?,?,?,?,?,?)""",
+                (self.session_id, ev.title, ev.ts, ev.ts, self.s.uec, self._loc(), ev.mission_id))
+        print(f"[session] Auftrag angenommen (Game.log): {ev.title}")
+
+    def _log_ended(self, ev) -> None:
+        r = self.db.execute("SELECT id, title, log_final, outcome FROM contracts WHERE log_mission_id = ?",
+                            (ev.mission_id,)).fetchone()
+        if r is None:
+            r = self._adopt_unknown_end(ev)
+            if r is None:
+                return
+        row, title, log_final, old = r
+        if log_final and not ev.final:
+            return  # EndMission war schon da und ist genauer
+        outcome = LOG_OUTCOMES.get(ev.result, OUTCOME_UNCLEAR)
+        self.db.execute(
+            "UPDATE contracts SET outcome = ?, log_final = ?, ended_at = COALESCE(ended_at, ?), last_seen = MAX(COALESCE(last_seen, 0), ?), "
+            "uec_end = COALESCE(uec_end, ?), location_end = COALESCE(location_end, ?) WHERE id = ?",
+            (outcome, 1 if ev.final else None, ev.ts, ev.ts, self.s.uec, self._loc(), row))
+        if outcome == OUTCOME_COMPLETED:  # alte, beim Start nachgelesene Zeilen fallen aus dem Zeitfenster
+            self._pay_window(row, ev.ts)
+        else:  # kein Geld für abgebrochene Aufträge; Zuordnung zurücknehmen, falls schon geschehen
+            self.s.pending = [p for p in self.s.pending if p.row != row]
+            self.db.execute("UPDATE balance SET contract_row = NULL WHERE contract_row = ?", (row,))
+            self.db.execute("UPDATE contracts SET reward_estimate = 0 WHERE id = ?", (row,))
+        if old != outcome:
+            print(f"[session] Auftrag beendet (Game.log, {outcome}): {title}")
+
+    def _adopt_unknown_end(self, ev):
+        """Ende eines Auftrags, dessen Annahme nicht in diesem Log steht (z. B. aus einer früheren Spielsitzung):
+        nur übernehmen, wenn genau ein verfolgter Kontrakt ohne Log-ID zur gleichen Zeit endete."""
+        rows = self.db.execute(
+            "SELECT id, title, log_final, outcome FROM contracts WHERE session_id = ? AND log_mission_id IS NULL "
+            "AND ended_at IS NOT NULL AND ABS(ended_at - ?) <= ?", (self.session_id, ev.ts, MATCH_WINDOW)).fetchall()
+        if len(rows) != 1:
+            return None
+        self.db.execute("UPDATE contracts SET log_mission_id = ? WHERE id = ?", (ev.mission_id, rows[0][0]))
+        return rows[0]
 
     def _expire_pending(self, ts: float) -> None:
         self.s.pending = [p for p in self.s.pending if ts - p.ended <= CONTRACT_PAY_AFTER]
@@ -312,8 +424,9 @@ class SessionLogger:
     def close(self) -> None:
         if self.session_id is not None:
             ts, sid = self.last_ts, self.session_id
-            if self.s.contract:
-                self.db.execute("UPDATE contracts SET outcome = ? WHERE id = ?", (OUTCOME_OPEN, self.s.contract.row))
+            self.db.execute(
+                f"UPDATE contracts SET outcome = ? WHERE session_id = ? AND ended_at IS NULL "
+                f"AND (outcome IS NULL OR outcome NOT IN {_FINAL_SQL})", (OUTCOME_OPEN, sid))
             self.db.execute("UPDATE locations SET left_at = ? WHERE session_id = ? AND left_at IS NULL", (ts, sid))
             self.db.execute("UPDATE quantum_jumps SET ended = ? WHERE session_id = ? AND ended IS NULL", (ts, sid))
             print(f"[session] Sitzung {sid} gespeichert")
@@ -321,10 +434,29 @@ class SessionLogger:
         self.db.close()
 
 
-async def record(client, db_path: Path) -> None:
+def start_gamelog(logger: "SessionLogger", game_dir: str | None = None):
+    """Game.log suchen und mitlesen lassen; gibt die asyncio-Task zurück oder None, wenn kein Log da ist."""
+    import asyncio
+    path, source = gamelog.find_log(game_dir)
+    if path is None:
+        print(f"[gamelog] {source} – Kontrakt-Ergebnisse bleiben Schätzungen")
+        return None
+    print(f"[gamelog] lese {path} ({source})")
+
+    def on_event(ev) -> None:
+        try:
+            logger.feed_log(ev)
+        except Exception as err:  # Fehler im Log-Teil dürfen das Logging nicht stoppen
+            print(f"[gamelog] FEHLER bei {ev.kind}: {err!r}")
+
+    return asyncio.create_task(gamelog.follow(path, on_event))
+
+
+async def record(client, db_path: Path, game_dir: str | None = None) -> None:
     """Eigenständiger Betrieb ohne Panel."""
     import asyncio
     logger = SessionLogger(db_path)
+    log_task = start_gamelog(logger, game_dir)
 
     def on_status(state: str, detail: str, code: str = "") -> None:
         print(f"[session] {state}: {detail}")
@@ -335,4 +467,6 @@ async def record(client, db_path: Path) -> None:
     except asyncio.CancelledError:
         pass
     finally:
+        if log_task:
+            log_task.cancel()
         logger.close()

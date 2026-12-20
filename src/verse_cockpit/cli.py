@@ -117,7 +117,8 @@ async def cmd_panel(args) -> int:
     host = args.host or config.get("SC_PANEL_HOST") or "0.0.0.0"
     port = args.port or int(config.get("SC_PANEL_PORT") or 8080)
     try:
-        await run(client, host, port, config.panel_token(), Path(args.favorites), Path(args.session_db), args.log)
+        await run(client, host, port, config.panel_token(), Path(args.favorites), Path(args.session_db), args.log,
+                  args.game_dir)
     finally:
         await client.close()
     return 0
@@ -127,7 +128,7 @@ async def cmd_session_record(args) -> int:
     from .sessionlog import record
     client = _client(args)
     try:
-        await record(client, Path(args.db))
+        await record(client, Path(args.db), args.game_dir)
     finally:
         await client.close()
     return 0
@@ -199,11 +200,13 @@ def build_parser() -> argparse.ArgumentParser:
     pa.add_argument("--favorites", default=str(DEFAULT_FAVORITES))
     pa.add_argument("--log", action="store_true", help="Session-Logger mitlaufen lassen")
     pa.add_argument("--session-db", default=str(DEFAULT_SESSION_DB))
+    pa.add_argument("--game-dir", help="Spielordner mit Game.log (Default: SC_GAME_DIR oder automatisch suchen)")
     pa.set_defaults(func=cmd_panel)
 
     se = sub.add_parser("session", help="Session-Logger (Kontostand, Kontrakte, Orte)").add_subparsers(dest="session_cmd", required=True)
     sr = se.add_parser("record", help="ohne Panel aufzeichnen (Strg+C beendet)")
     sr.add_argument("--db", default=str(DEFAULT_SESSION_DB))
+    sr.add_argument("--game-dir", help="Spielordner mit Game.log (Default: SC_GAME_DIR oder automatisch suchen)")
     sr.set_defaults(func=cmd_session_record)
     for name, text, with_id in (("list", "Sitzungen auflisten", False), ("report", "Auswertung einer Sitzung (Default: letzte)", True),
                                 ("contracts", "Kontrakte über alle Sitzungen", False), ("timeline", "Zeitleiste einer Sitzung", True)):

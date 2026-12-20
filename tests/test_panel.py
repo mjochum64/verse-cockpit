@@ -135,6 +135,20 @@ def test_trigger_reports_status_and_code(stack):
     run(go())
 
 
+def test_gamelog_contract_reaches_stats(stack):
+    async def go():
+        async with session(True) as s:
+            for _ in range(40):  # der Logger schreibt alle 5 s
+                body = await (await s.get(stack.url + "/api/stats/session")).json()
+                found = [c for c in (body.get("data") or {}).get("contracts", []) if c["title"] == "Log Test Contract"]
+                if found:
+                    assert found[0]["outcome_code"] == "completed"
+                    return
+                await asyncio.sleep(0.25)
+            raise AssertionError("Auftrag aus dem Game.log nicht in der Statistik")
+    run(go())
+
+
 def test_stats_api_when_logging(stack):
     async def go():
         async with session(True) as s:
