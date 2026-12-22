@@ -109,7 +109,7 @@ def find_log(game_dir: str | None = None) -> tuple[Path | None, str]:
     found = [p for p in found if p.is_file()]
     if found:
         return max(found, key=lambda p: p.stat().st_mtime), "gefunden"
-    return None, f"kein {LOG_NAME} gefunden (SC_GAME_DIR in .env setzen oder --game-dir angeben)"
+    return None, f"kein {LOG_NAME} gefunden (game_dir in settings.toml bzw. SC_GAME_DIR setzen oder --game-dir angeben)"
 
 
 def scan_file(path: Path) -> tuple[float | None, float | None, list[LogEvent]]:

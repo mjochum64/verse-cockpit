@@ -4,6 +4,16 @@ All notable changes to this project are documented here. Versions follow [Semant
 From 1.0.0 on, an incompatible change to the commands, `config/panel.toml` or the stored data raises the major
 version; support for a new game patch (new files in `proto/`) raises the minor version.
 
+## [Unreleased]
+
+### Added
+
+- Settings can be kept in `settings.toml` in the user folder (`~/.config/verse-cockpit/` on Linux,
+  `%APPDATA%\verse-cockpit\` on Windows) instead of `.env`. Environment variables and `.env` still take precedence.
+- Groundwork for installable packages: outside the project folder, data goes to the user's data folder
+  (`~/.local/share/verse-cockpit/`, `%LOCALAPPDATA%\verse-cockpit\`) and favorites come from an own `panel.toml` in the
+  user folder or the included one. Running from the project folder is unchanged.
+
 ## [1.0.0] – 2026-12-20
 
 First stable release. The cockpit panel, the session and performance loggers and the Game.log contract outcomes have
@@ -290,6 +300,7 @@ First public release (beta).
 - The panel uses plain HTTP; use it only on a home network you trust.
 - Command-line output is in German.
 
+[Unreleased]: https://github.com/mjochum64/verse-cockpit/compare/v1.0.0...HEAD
 [1.0.0]: https://github.com/mjochum64/verse-cockpit/releases/tag/v1.0.0
 [0.5.1]: https://github.com/mjochum64/verse-cockpit/releases/tag/v0.5.1
 [0.5.0]: https://github.com/mjochum64/verse-cockpit/releases/tag/v0.5.0

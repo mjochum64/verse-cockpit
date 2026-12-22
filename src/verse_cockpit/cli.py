@@ -15,9 +15,9 @@ except ImportError as _err:  # Stubs fehlen: erst in main() melden, damit Übers
     STUBS_ERROR = _err
     AuthError = type("AuthError", (Exception,), {})
 
-DEFAULT_DB = config.PROJECT_ROOT / "data" / "perf.sqlite"
-DEFAULT_FAVORITES = config.PROJECT_ROOT / "config" / "panel.toml"
-DEFAULT_SESSION_DB = config.PROJECT_ROOT / "data" / "sessions.sqlite"
+DEFAULT_DB = config.DATA_DIR / "perf.sqlite"
+DEFAULT_FAVORITES = config.favorites_file()
+DEFAULT_SESSION_DB = config.DATA_DIR / "sessions.sqlite"
 
 
 def _client(args) -> TelemetryClient:
@@ -252,8 +252,9 @@ def overview() -> str:
     if STUBS_ERROR is not None:
         todo.append(f"Stubs erzeugen:  {py}")
     if not config.passphrase():
-        todo.append("Passphrase eintragen: .env.example nach .env kopieren und dort SC_TELEMETRY_PASSPHRASE setzen "
-                    "(steht im Spiel unter Options › Comms, FOIP, VR & Head Tracking)")
+        todo.append(f"Passphrase eintragen: in {config.SETTINGS_FILE} als telemetry_passphrase = \"…\" "
+                    "(oder SC_TELEMETRY_PASSPHRASE in .env); sie steht im Spiel unter "
+                    "Options › Comms, FOIP, VR & Head Tracking")
     if todo:
         lines += ["Noch zu erledigen:"] + [f"  - {x}" for x in todo] + [""]
     lines.append("Anleitung: README.md (bzw. README.de.md)")

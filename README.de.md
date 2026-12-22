@@ -50,6 +50,17 @@ Im Spiel unter **Options → Comms, FOIP, VR & Head Tracking**:
 - **Game Telemetry Passphrase** anklicken → in `.env` eintragen (vom Spiel erzeugt, **nicht** das Passwort des RSI-Kontos)
 - **Local Services Access** auf *Local Only* lassen (das Panel läuft auf demselben PC)
 
+Statt in `.env` können die Einstellungen auch in `settings.toml` im Benutzerordner stehen, außerhalb des
+Projektordners: `~/.config/verse-cockpit/settings.toml` unter Linux, `%APPDATA%\verse-cockpit\settings.toml` unter
+Windows.
+
+```toml
+telemetry_passphrase = "<Passphrase aus dem Spiel>"
+# optional: game_dir = "…", telemetry_addr = "127.0.0.1:2942", panel_host = "0.0.0.0", panel_port = 8080
+```
+
+Umgebungsvariablen und `.env` haben Vorrang vor `settings.toml`.
+
 Danach in den Pilotensitz und prüfen:
 
 ```bash
@@ -260,6 +271,10 @@ GitHub Actions führt dieselben Tests bei jedem Pull Request und jedem Push auf 
 - `data/perf.sqlite` (Performance-Logger): Leistungswerte, Label, Notiz, Ort und Shard-Name.
 - Mitschnitte von `verse-cockpit record` enthalten vollständige Frames, auch Spielername, Ort und Kontostand.
 - Die Daten bleiben, bis du sie löschst. Alles löschen: Ordner `data/` und `~/.local/state/verse-cockpit/` entfernen.
+- Aus dem Projektordner gestartet (wie hier beschrieben), liegen die Daten in `data/` und die Favoriten in
+  `config/panel.toml`. Eine installierte Kopie ohne Projektordner nutzt stattdessen die Benutzerordner: Daten in
+  `~/.local/share/verse-cockpit/` (Windows: `%LOCALAPPDATA%\verse-cockpit\`), eine eigene `panel.toml` neben
+  `settings.toml`, sonst die mitgelieferten Favoriten.
 
 ## Spielaktionen
 
