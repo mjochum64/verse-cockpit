@@ -117,7 +117,7 @@ def cmd_perf_sessions(args) -> int:
 
 
 async def cmd_panel(args) -> int:
-    from .panel.server import run
+    from .panel.server import PortInUse, run
     # ohne Passphrase trotzdem starten: sie lässt sich dann im Browser am Spiel-PC eintragen (/setup)
     client = TelemetryClient(args.addr or config.telemetry_addr(), config.passphrase(), require_passphrase=False)
     host = args.host or config.get("SC_PANEL_HOST") or "0.0.0.0"
@@ -125,6 +125,9 @@ async def cmd_panel(args) -> int:
     try:
         await run(client, host, port, config.panel_token(), Path(args.favorites), Path(args.session_db), args.log,
                   args.game_dir, args.open)
+    except PortInUse as err:
+        print(f"FEHLER: {err}")
+        return 1
     finally:
         await client.close()
     return 0
@@ -269,7 +272,8 @@ def main() -> None:
         if not stream.isatty():  # Windows: umgeleitete Ausgabe wäre sonst cp1252 und bricht z. B. bei „→“ ab
             stream.reconfigure(encoding="utf-8", errors="replace")
     argv = sys.argv[1:]
-    if not argv and getattr(sys, "frozen", False):
+    double_click = not argv and getattr(sys, "frozen", False)
+    if double_click:
         # gepacktes Programm per Doppelklick: Panel mit Session-Logger starten und den Browser öffnen
         argv = ["panel", "--log", "--open"]
     args = build_parser().parse_args(argv)
@@ -290,6 +294,12 @@ def main() -> None:
         result = 1
     except KeyboardInterrupt:
         result = 130
+    if double_click and result not in (0, 130, None):
+        # sonst schließt sich das Fenster unter Windows, bevor man die Meldung lesen kann
+        try:
+            input("\nEnter drücken zum Schließen …")
+        except (EOFError, KeyboardInterrupt):
+            pass
     sys.exit(result or 0)
 
 

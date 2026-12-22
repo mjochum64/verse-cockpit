@@ -6,12 +6,14 @@ from pathlib import Path
 from google.protobuf import json_format
 
 _GEN = Path(__file__).parent / "gen"
-if not (_GEN / "sc").is_dir():
-    raise ImportError(f"Generierte Stubs fehlen in {_GEN}. Zuerst `python scripts/gen_proto.py` mit dem Python der virtuellen Umgebung ausführen.")
-if str(_GEN) not in sys.path:
+if _GEN.is_dir() and str(_GEN) not in sys.path:
     sys.path.insert(0, str(_GEN))
 
-from sc.game.telemetry.v1 import api_pb2, api_pb2_grpc, types_pb2  # noqa: E402
+try:  # im gepackten Programm sind die Stubs bereits eingebaut, ein gen-Ordner fehlt dort
+    from sc.game.telemetry.v1 import api_pb2, api_pb2_grpc, types_pb2  # noqa: E402
+except ImportError as err:
+    raise ImportError(f"Generierte Stubs fehlen in {_GEN}. Zuerst `python scripts/gen_proto.py` mit dem Python der "
+                      "virtuellen Umgebung ausführen.") from err
 
 __all__ = ["api_pb2", "api_pb2_grpc", "types_pb2", "frame_to_dict", "dict_to_frame"]
 

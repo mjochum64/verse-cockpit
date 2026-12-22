@@ -416,6 +416,10 @@ class Panel:
                 self.sockets.discard(ws)
 
 
+class PortInUse(Exception):
+    """Der Panel-Port ist schon belegt."""
+
+
 def _lan_ips() -> list[str]:
     ips = set()
     try:  # ermittelt die Quelladresse der Default-Route; es werden keine Pakete gesendet
@@ -451,7 +455,14 @@ async def run(client: TelemetryClient, host: str, port: int, token: str, favorit
     app.router.add_post("/setup", panel.setup_save)
     runner = web.AppRunner(app, access_log=None)
     await runner.setup()
-    await web.TCPSite(runner, host, port).start()
+    try:
+        await web.TCPSite(runner, host, port).start()
+    except OSError as err:
+        await runner.cleanup()
+        if open_browser:  # läuft das Panel schon (z. B. zweiter Doppelklick), einfach dessen Seite öffnen
+            webbrowser.open(f"http://127.0.0.1:{port}/")
+        raise PortInUse(f"Port {port} ist belegt ({err.strerror or err}). Läuft Verse Cockpit schon? "
+                        "Sonst einen anderen Port wählen: --port oder panel_port in settings.toml.") from err
 
     print(f"[panel] Verse Cockpit läuft auf {host}:{port}  ({len(panel.favorites)} Favoriten aus {favorites_path})")
     hosts = _lan_ips() if host in ("0.0.0.0", "") else [host]
