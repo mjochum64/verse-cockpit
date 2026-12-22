@@ -219,3 +219,13 @@ def test_setup_refused_from_other_devices(setup_stack):
             assert 'data-i18n="setup.title"' not in html  # Tablet sieht das Panel (mit Hinweis), nie die Einrichtung
     run(go())
     assert not st.settings.exists()
+
+
+def test_second_panel_on_same_port_reports_port_in_use(stack):
+    import subprocess, sys
+    r = subprocess.run([sys.executable, "-c", "from verse_cockpit.cli import main; main()", "panel",
+                        "--host", "127.0.0.1", "--port", str(stack.port)],
+                       capture_output=True, text=True, encoding="utf-8", timeout=30,
+                       env={**__import__("os").environ, "SC_TELEMETRY_PASSPHRASE": "", "SC_PANEL_TOKEN": "x"})
+    assert r.returncode == 1
+    assert "belegt" in r.stdout and "Traceback" not in r.stdout + r.stderr

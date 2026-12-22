@@ -19,6 +19,14 @@ version; support for a new game patch (new files in `proto/`) raises the minor v
 - `verse-cockpit panel --open` opens the browser on the game PC and pairs it. A packaged build started without a
   command (double-click) runs `panel --log --open`.
 
+- **Ready-made packages** for Windows (ZIP) and Linux (tar.gz) with Python, gRPC and the panel included: unpack,
+  start, set up in the browser. GitHub Actions builds them for every version tag, checks each with a smoke test
+  (setup and connection against the mock) and attaches them to the release.
+- `scripts/build_package.py` builds a package locally (`pip install -e ".[package]"`), `scripts/smoke_package.py`
+  tests it.
+- A second panel on the same port reports "port in use" instead of a traceback; started by double-click, it opens the
+  running panel in the browser, and the window stays open after an error.
+
 ### Changed
 
 - The panel no longer stops reading telemetry after the game rejects the passphrase; it waits for a new one from the

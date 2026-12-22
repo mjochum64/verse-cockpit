@@ -32,6 +32,30 @@ Doku: [docs/api-overview.md](docs/api-overview.md) · [docs/use-cases.md](docs/u
 jeweils mit dem Panel auf einem Tablet. macOS als Spielrechner ist ungetestet; die Einrichtung unter Windows steht im [englischen README](README.md#setup). Mit jedem Spielpatch kann sich
 das Schema ändern; dann müssen die Dateien in `proto/` aktualisiert werden.
 
+## Schnellstart (fertiges Paket)
+
+Ohne Python. Das Paket für dein System aus dem
+[neuesten Release](https://github.com/mjochum64/verse-cockpit/releases/latest) laden:
+
+- **Windows:** `verse-cockpit-<Version>-windows-x64.zip` entpacken und im Ordner `verse-cockpit` die Datei
+  `verse-cockpit.exe` doppelklicken. Windows warnt eventuell vor einem unbekannten Herausgeber (das Programm ist nicht
+  signiert): **Weitere Informationen** und **Trotzdem ausführen** klicken. Fragt die Firewall, den Zugriff nur für
+  **private Netzwerke** erlauben.
+- **Linux:** `verse-cockpit-<Version>-linux-x64.tar.gz` entpacken und `verse-cockpit/verse-cockpit` im Terminal
+  starten, damit die Kopplungs-PIN sichtbar ist.
+
+Ohne Befehl gestartet, läuft das Cockpit-Panel mit Session-Logger, und der Browser öffnet sich. Beim ersten Mal zeigt
+er eine kurze Einrichtung: Telemetrie im Spiel einschalten (siehe [unten](#einrichtung)), auf **Game Telemetry
+Passphrase** klicken (das kopiert sie) und einfügen. Danach die auf der Einrichtungsseite angezeigte Adresse auf
+Tablet oder Handy öffnen. Das Fenster beim Spielen offen lassen; schließen beendet das Panel.
+
+Alle Befehle aus dieser Anleitung gehen auch mit dem Paket: `verse-cockpit.exe` (Windows) bzw.
+`verse-cockpit/verse-cockpit` (Linux) statt `.venv/bin/verse-cockpit`. Daten und Einstellungen liegen in den
+Benutzerordnern (siehe [Daten und Datenschutz](#daten-und-datenschutz)). Zum Aktualisieren den alten Ordner
+`verse-cockpit` löschen und die neue Version entpacken; Daten, Einstellungen und gekoppelte Geräte bleiben erhalten.
+
+Die Einrichtung unten beschreibt den Start aus dem Quellcode; die Spieleinstellungen gelten für beide Wege.
+
 ## Einrichtung
 
 ```bash

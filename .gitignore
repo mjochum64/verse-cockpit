@@ -9,3 +9,5 @@ data/
 *.swp
 *.swo
 *~
+/build/
+/dist/

@@ -39,9 +39,32 @@ Unofficial tools for the local **Star Citizen telemetry API** (`GameTelemetrySer
 both with the panel on a tablet. macOS hosts are untested. The schema can change with every game patch, which can break the tools until the files in `proto/` are
 updated.
 
+## Quick start (ready-made package)
+
+No Python needed. Download the package for your system from the
+[latest release](https://github.com/mjochum64/verse-cockpit/releases/latest):
+
+- **Windows:** `verse-cockpit-<version>-windows-x64.zip`. Unpack it and double-click `verse-cockpit.exe` in the
+  `verse-cockpit` folder. Windows may warn about an unknown publisher (the program is not signed): click **More info**
+  and **Run anyway**. When the firewall asks, allow access for **private networks** only.
+- **Linux:** `verse-cockpit-<version>-linux-x64.tar.gz`. Unpack it and start `verse-cockpit/verse-cockpit` from a
+  terminal, so you can see the pairing PIN.
+
+Started without a command, the program runs the cockpit panel with the session logger and opens your browser. The
+first time, the browser shows a short setup: turn the telemetry on in the game (see [below](#setup)), click
+**Game Telemetry Passphrase** to copy it, and paste it. Then open the address shown on the setup page on your tablet
+or phone. Keep the window open while you play; closing it stops the panel.
+
+All commands of this README also work with the package: use `verse-cockpit.exe` (Windows) or
+`verse-cockpit/verse-cockpit` (Linux) instead of `.venv/bin/verse-cockpit`. Data and settings go to your user folders
+(see [Data and privacy](#data-and-privacy)). To update, delete the old `verse-cockpit` folder and unpack the new
+version; your data, settings and paired devices stay.
+
+Requirements and Setup below describe running from the source code; the game settings apply to both.
+
 ## Requirements
 
-- Python 3.12 or later
+- Python 3.12 or later (not needed for the ready-made package)
 - Star Citizen with the telemetry service turned on (see below)
 - For the panel: a browser on a device in the same network
 
