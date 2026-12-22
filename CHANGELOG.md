@@ -13,6 +13,16 @@ version; support for a new game patch (new files in `proto/`) raises the minor v
 - Groundwork for installable packages: outside the project folder, data goes to the user's data folder
   (`~/.local/share/verse-cockpit/`, `%LOCALAPPDATA%\verse-cockpit\`) and favorites come from an own `panel.toml` in the
   user folder or the included one. Running from the project folder is unchanged.
+- **Setup in the browser:** the panel starts without a passphrase and shows a setup page in the browser on the game
+  PC (only there, never on paired tablets or phones). The passphrase is saved in `settings.toml` and the panel
+  connects without a restart. After a rejected passphrase, a new one can be entered at `/setup`.
+- `verse-cockpit panel --open` opens the browser on the game PC and pairs it. A packaged build started without a
+  command (double-click) runs `panel --log --open`.
+
+### Changed
+
+- The panel no longer stops reading telemetry after the game rejects the passphrase; it waits for a new one from the
+  setup page.
 
 ## [1.0.0] – 2026-12-20
 

@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Verse Cockpit</title>
+<script src="/i18n.js"></script>
+<style>
+  :root { --bg: #0b0f14; --panel: #121922; --line: #223040; --text: #d6e2ee; --dim: #7a8ea3; --accent: #3fb6ff; --ok: #39d98a; --warn: #ffb547; --bad: #ff4d5e; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: var(--bg); color: var(--text); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; padding: 20px; }
+  .card { width: min(560px, 100%); background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 22px; }
+  .top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+  h1 { margin: 0 0 6px; font-size: 15px; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+  p, li { color: var(--dim); }
+  p { margin: 0 0 12px; }
+  ol { margin: 0 0 16px; padding-left: 20px; } li { margin-bottom: 6px; }
+  label { display: block; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--dim); margin-bottom: 6px; }
+  input { width: 100%; margin: 0 0 12px; padding: 12px; border-radius: 8px; border: 1px solid var(--line); background: #0f151c; color: var(--text); font: 16px ui-monospace, monospace; }
+  button.main { appearance: none; width: 100%; padding: 12px; border-radius: 8px; border: 1px solid var(--accent); background: #16202b; color: var(--text); font: inherit; font-weight: 600; cursor: pointer; }
+  button.main:disabled { opacity: .4; cursor: default; }
+  #msg { min-height: 1.4em; margin-top: 12px; font-size: 14px; }
+  #env { display: none; color: var(--warn); font-size: 13px; }
+  #devices { display: none; margin-top: 16px; border-top: 1px solid var(--line); padding-top: 14px; }
+  #urls { font: 600 15px ui-monospace, monospace; color: var(--text); }
+  a { color: var(--accent); }
+  .bad { color: var(--bad); } .ok { color: var(--ok); } .warn { color: var(--warn); }
+  footer { margin-top: 16px; font-size: 11px; color: var(--dim); }
+  .langswitch { font-size: 12px; color: var(--dim); white-space: nowrap; }
+  .langswitch button { appearance: none; background: none; border: 0; color: var(--dim); font: inherit; cursor: pointer; padding: 0 2px; }
+  .langswitch button[aria-pressed="true"] { color: var(--accent); font-weight: 700; }
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="top"><h1 data-i18n="setup.title"></h1><span id="lang"></span></div>
+  <p data-i18n="setup.intro"></p>
+  <ol>
+    <li data-i18n="setup.step1"></li>
+    <li data-i18n="setup.step2"></li>
+    <li data-i18n="setup.step3"></li>
+  </ol>
+  <label for="pass" data-i18n="setup.label"></label>
+  <input id="pass" type="password" autocomplete="off" spellcheck="false">
+  <button id="save" class="main" data-i18n="setup.save"></button>
+  <div id="msg"></div>
+  <p id="env" data-i18n="setup.env"></p>
+  <div id="devices">
+    <p data-i18n="setup.devices"></p>
+    <div id="urls"></div>
+  </div>
+  <footer data-i18n="footer.unofficial"></footer>
+</div>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const msg = (text, cls) => { $("msg").textContent = text; $("msg").className = cls || ""; };
+applyI18n();
+langSwitch($("lang"));
+
+async function info() {
+  const r = await fetch("/setup/info", { cache: "no-store" });
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  return r.json();
+}
+
+function showInfo(d) {
+  $("env").style.display = d.source === "env" ? "block" : "none";
+  if (d.urls && d.urls.length) {
+    $("urls").innerHTML = "";
+    for (const u of d.urls) { const div = document.createElement("div"); div.textContent = u; $("urls").appendChild(div); }
+    $("devices").style.display = "block";
+  }
+}
+
+// Nach dem Speichern: Verbindungszustand verfolgen, bei Erfolg ins Panel wechseln
+async function follow(file) {
+  msg(t("setup.saved", { f: file }));
+  const end = Date.now() + 20000;
+  while (Date.now() < end) {
+    await new Promise((r) => setTimeout(r, 1000));
+    let d;
+    try { d = await info(); } catch (e) { continue; }
+    if (d.state === "connected") { msg(t("setup.connected"), "ok"); setTimeout(() => location.replace("/"), 1500); return; }
+    if (d.state === "auth_error") { msg(t("setup.rejected"), "bad"); $("save").disabled = false; return; }
+  }
+  msg(t("setup.waiting"), "warn");
+  $("save").disabled = false;
+}
+
+async function save() {
+  const passphrase = $("pass").value.trim();
+  if (!passphrase) { msg(t("setup.invalid"), "bad"); return; }
+  $("save").disabled = true;
+  try {
+    const r = await fetch("/setup", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ passphrase }) });
+    const d = await r.json();
+    if (!d.ok) throw new Error(d.code === "invalid" ? t("setup.invalid") : (d.detail || d.code || ("HTTP " + r.status)));
+    $("pass").value = "";
+    showInfo(d);
+    follow(d.file);
+  } catch (e) { msg(t("setup.failed", { e: e.message }), "bad"); $("save").disabled = false; }
+}
+$("save").onclick = save;
+$("pass").addEventListener("keydown", (e) => { if (e.key === "Enter") save(); });
+info().then(showInfo).catch(() => {});
+$("pass").focus();
+</script>
+</body>
+</html>

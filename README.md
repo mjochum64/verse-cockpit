@@ -94,6 +94,12 @@ telemetry_passphrase = "<passphrase from the game>"
 
 Environment variables and `.env` take precedence over `settings.toml`.
 
+**Setup in the browser:** without any passphrase, `verse-cockpit panel --open` starts anyway and opens a setup page
+in the browser on the game PC. Paste the passphrase there; it is saved in `settings.toml` and the panel connects
+without a restart. If the game later rejects the passphrase (it changes when you create a new one in the game), open
+`http://127.0.0.1:8080/setup` on the game PC and paste the new one. The setup page works only on the game PC itself,
+never from a tablet or phone.
+
 Then sit in a pilot seat and check the connection:
 
 ```bash

@@ -7,6 +7,8 @@ Telemetrie aktualisiert nur die Anzeige und löst nie selbst eine Aktion aus.
 
 Zugang: Ein Gerät bekommt einen Cookie (Wert = Panel-Token), entweder über die Token-URL
 oder über eine Kopplungs-PIN, die im Terminal auf dem PC erscheint.
+
+Einrichtung (/setup): Passphrase eintragen, nur gekoppelt und nur am Spiel-PC selbst (Loopback-Adresse).
 """
 
 import asyncio
@@ -17,11 +19,13 @@ import socket
 import sqlite3
 import time
 import tomllib
+import webbrowser
 from pathlib import Path
 
 import grpc
 from aiohttp import WSMsgType, web
 
+from .. import config
 from ..client import AuthError, TelemetryClient, describe_rpc_error, status_name
 from ..proto import frame_to_dict
 
@@ -32,6 +36,8 @@ COOKIE_MAX_AGE = 365 * 24 * 3600
 PIN_TTL = 300          # Sekunden, die eine PIN gilt
 PIN_MAX_ATTEMPTS = 5   # danach verfällt die PIN
 PIN_MIN_INTERVAL = 1.0  # Mindestabstand zwischen zwei Versuchen
+LOOPBACK = {"127.0.0.1", "::1", "::ffff:127.0.0.1"}
+PASSPHRASE_MAX = 512
 
 
 class Pairing:
@@ -151,6 +157,8 @@ class Panel:
         self.actions_error_code = ""
         self.contract_details: dict[int, dict] = {}  # revision → details (kommen nur 1× pro Revision)
         self.pairing = Pairing()
+        self.lan_urls: list[str] = []  # Adressen für Tablet/Handy, zeigt die Einrichtung an
+        self.passphrase_changed = asyncio.Event()  # gesetzt, wenn die Einrichtung eine neue Passphrase speichert
 
     # ---- Auth -------------------------------------------------------------
     def _matches(self, given: str | None) -> bool:
@@ -177,7 +185,43 @@ class Panel:
             self._set_cookie(resp)
             return resp
         page = "index.html" if self._authed(request) else "pair.html"
+        if page == "index.html" and not self.client.has_passphrase and self._local(request):
+            page = "setup.html"
         return web.FileResponse(STATIC / page, headers={"Cache-Control": "no-store"})
+
+    @staticmethod
+    def _local(request: web.Request) -> bool:
+        return (request.remote or "") in LOOPBACK
+
+    async def setup_page(self, request: web.Request) -> web.StreamResponse:
+        if not self._local(request):
+            return web.Response(status=403, text="Die Einrichtung geht nur im Browser am Spiel-PC (http://127.0.0.1:…/setup).")
+        page = "setup.html" if self._authed(request) else "pair.html"
+        return web.FileResponse(STATIC / page, headers={"Cache-Control": "no-store"})
+
+    async def setup_info(self, request: web.Request) -> web.Response:
+        if not self._local(request) or not self._authed(request):
+            return web.json_response({"error": "forbidden"}, status=403)
+        return web.json_response({"source": config.passphrase_source(), "file": str(config.SETTINGS_FILE),
+                                  "state": self.conn["state"], "urls": self.lan_urls}, headers={"Cache-Control": "no-store"})
+
+    async def setup_save(self, request: web.Request) -> web.Response:
+        if not self._local(request) or not self._authed(request) or not self._origin_ok(request):
+            return web.json_response({"ok": False, "code": "forbidden"}, status=403)
+        try:
+            value = str((await request.json()).get("passphrase", "")).strip()
+        except (json.JSONDecodeError, AttributeError):
+            value = ""
+        if not value or len(value) > PASSPHRASE_MAX or any(ord(c) < 32 for c in value):
+            return web.json_response({"ok": False, "code": "invalid"}, status=400)
+        try:
+            path = await asyncio.to_thread(config.save_settings, telemetry_passphrase=value)
+        except OSError as err:
+            return web.json_response({"ok": False, "code": "write_failed", "detail": str(err)}, status=500)
+        self.client.set_passphrase(value)
+        self.passphrase_changed.set()
+        print(f"[panel] Passphrase gespeichert in {path}; verbinde neu")
+        return web.json_response({"ok": True, "file": str(path), "source": config.passphrase_source()})
 
     async def i18n(self, request: web.Request) -> web.StreamResponse:
         # Übersetzungen auch ohne Kopplung (die Kopplungsseite braucht sie); enthält keine Daten
@@ -308,22 +352,38 @@ class Panel:
             asyncio.get_running_loop().create_task(self.load_actions())
 
     async def stream_task(self) -> None:
-        try:
-            async for frame in self.client.frames(on_status=self._set_conn):
-                self.frame = frame
-                if self.logger:
-                    try:
-                        self.logger.feed(frame)
-                    except Exception as err:  # Logger-Fehler dürfen das Panel nicht stoppen
-                        print(f"[session] FEHLER, Logging deaktiviert: {err!r}")
-                        self.logger = None
-                # Details kommen nur in einem Frame pro Revision – sofort sichern, nicht erst beim 5-Hz-Push
-                if frame.HasField("actor") and frame.actor.state.HasField("tracked_contract"):
-                    tc = frame.actor.state.tracked_contract
-                    if tc.HasField("details"):
-                        self.contract_details = {tc.revision: frame_to_dict(tc.details)}
-        except AuthError as err:
-            self._set_conn("auth_error", str(err), "UNAUTHENTICATED")
+        """Telemetrie lesen; fehlt die Passphrase oder lehnt das Spiel sie ab, auf eine neue aus /setup warten."""
+        while True:
+            if not self.client.has_passphrase:
+                self._set_conn("setup", "Passphrase fehlt – Einrichtung im Browser am Spiel-PC", "NO_PASSPHRASE")
+                await self._wait_passphrase()
+                continue
+            try:
+                await self._read_frames()
+                return
+            except AuthError as err:
+                self._set_conn("auth_error", str(err), "UNAUTHENTICATED")
+                await self._wait_passphrase()
+
+    async def _wait_passphrase(self) -> None:
+        # erst nach dem Aufwachen zurücksetzen: eine Passphrase, die schon während des Verbindens kam, geht nicht verloren
+        await self.passphrase_changed.wait()
+        self.passphrase_changed.clear()
+
+    async def _read_frames(self) -> None:
+        async for frame in self.client.frames(on_status=self._set_conn):
+            self.frame = frame
+            if self.logger:
+                try:
+                    self.logger.feed(frame)
+                except Exception as err:  # Logger-Fehler dürfen das Panel nicht stoppen
+                    print(f"[session] FEHLER, Logging deaktiviert: {err!r}")
+                    self.logger = None
+            # Details kommen nur in einem Frame pro Revision – sofort sichern, nicht erst beim 5-Hz-Push
+            if frame.HasField("actor") and frame.actor.state.HasField("tracked_contract"):
+                tc = frame.actor.state.tracked_contract
+                if tc.HasField("details"):
+                    self.contract_details = {tc.revision: frame_to_dict(tc.details)}
 
     def _frame_dict(self) -> dict:
         d = frame_to_dict(self.frame)
@@ -368,7 +428,7 @@ def _lan_ips() -> list[str]:
 
 
 async def run(client: TelemetryClient, host: str, port: int, token: str, favorites_path: Path,
-              session_db: Path, log: bool = False, game_dir: str | None = None) -> None:
+              session_db: Path, log: bool = False, game_dir: str | None = None, open_browser: bool = False) -> None:
     logger = None
     log_task = None
     if log:
@@ -386,16 +446,26 @@ async def run(client: TelemetryClient, host: str, port: int, token: str, favorit
     app.router.add_get("/api/stats/{what}", panel.stats_api)
     app.router.add_post("/pair/start", panel.pair_start)
     app.router.add_post("/pair/confirm", panel.pair_confirm)
+    app.router.add_get("/setup", panel.setup_page)
+    app.router.add_get("/setup/info", panel.setup_info)
+    app.router.add_post("/setup", panel.setup_save)
     runner = web.AppRunner(app, access_log=None)
     await runner.setup()
     await web.TCPSite(runner, host, port).start()
 
     print(f"[panel] Verse Cockpit läuft auf {host}:{port}  ({len(panel.favorites)} Favoriten aus {favorites_path})")
     hosts = _lan_ips() if host in ("0.0.0.0", "") else [host]
+    panel.lan_urls = [f"http://{ip}:{port}/" for ip in hosts if ip not in LOOPBACK]
     for ip in hosts:
         print(f"[panel] Gekoppelte Geräte:  http://{ip}:{port}/")
     print("[panel] Neues Gerät: obige Adresse öffnen und „PIN anfordern“ – die PIN erscheint hier.")
     print(f"[panel] Alternativ direkt koppeln: http://{hosts[0]}:{port}/?token={token}")
+    local = f"http://127.0.0.1:{port}/"
+    if not client.has_passphrase:
+        print(f"[panel] Passphrase fehlt – Einrichtung im Browser an diesem PC: {local}setup")
+    if open_browser and host in ("0.0.0.0", "", "127.0.0.1", "localhost"):
+        # Browser an diesem PC gleich koppeln (Token-URL leitet sofort auf / um)
+        webbrowser.open(f"{local}?token={token}")
 
     tasks = [asyncio.create_task(panel.stream_task()), asyncio.create_task(panel.push_task())]
     try:

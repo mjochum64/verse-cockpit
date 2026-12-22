@@ -70,3 +70,25 @@ def test_installed_app_prefers_own_panel_toml(tmp_path, monkeypatch):
     assert config.favorites_file() == tmp_path / "bundle" / "config" / "panel.toml"  # noch keine eigene
     (tmp_path / "panel.toml").write_text("", encoding="utf-8")
     assert config.favorites_file() == tmp_path / "panel.toml"
+
+
+def test_save_settings_keeps_other_keys_and_escapes(settings_file):
+    settings_file.write_text('game_dir = "D:\\\\Games\\\\RSI"\n', encoding="utf-8")
+    tricky = 'a"b\\c ü'
+    config.save_settings(telemetry_passphrase=tricky)
+    assert config.passphrase() == tricky
+    assert config.get("SC_GAME_DIR") == "D:\\Games\\RSI"
+    if config.sys.platform != "win32":
+        assert settings_file.stat().st_mode & 0o077 == 0  # nur für den Benutzer lesbar
+    with pytest.raises(ValueError):
+        config.save_settings(password="x")
+
+
+def test_passphrase_source(settings_file, monkeypatch):
+    assert config.passphrase_source() == ""
+    config.save_settings(telemetry_passphrase="from-settings")
+    assert config.passphrase_source() == "settings"
+    monkeypatch.setenv("SC_TELEMETRY_PASSPHRASE", "<placeholder>")
+    assert config.passphrase_source() == "settings"
+    monkeypatch.setenv("SC_TELEMETRY_PASSPHRASE", "from-env")
+    assert config.passphrase_source() == "env"

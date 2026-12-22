@@ -305,7 +305,7 @@ function connect() {
 function send(obj) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(obj)); }
 function setChip(id, text, cls) { const el = $(id); el.textContent = text; el.className = "chip " + (cls || ""); }
 
-const CONN = { connecting: "warn", connected: "ok", disconnected: "bad", auth_error: "bad", starting: "warn" };
+const CONN = { connecting: "warn", connected: "ok", disconnected: "bad", auth_error: "bad", starting: "warn", setup: "warn" };
 function renderConn(m) {
   const txt = CONN[m.state] ? t("conn." + m.state) : m.state, c = CONN[m.state] || "";
   const detail = rpcText(m.code, m.detail);  // ohne Code: Adresse o. Ä.
