@@ -20,6 +20,7 @@ def test_overview_lists_missing_setup(monkeypatch):
     monkeypatch.setattr(cli.config, "passphrase", lambda: "")
     text = cli.overview()
     assert "Noch zu erledigen" in text and "gen_proto.py" in text and "SC_TELEMETRY_PASSPHRASE" in text
+    assert str(cli.config.SETTINGS_FILE) in text and "telemetry_passphrase" in text
 
 
 def test_overview_without_todo_when_set_up(monkeypatch):

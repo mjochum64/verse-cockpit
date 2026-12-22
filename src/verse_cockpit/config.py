@@ -1,16 +1,61 @@
-"""Konfiguration aus Umgebungsvariablen und der lokalen .env im Projektverzeichnis."""
+"""Konfiguration aus Umgebungsvariablen, der lokalen .env im Projektverzeichnis und settings.toml im Benutzerordner.
+
+Zwei Betriebsarten:
+- Quellcode-Checkout (pyproject.toml liegt im Projektordner): Daten in data/, Favoriten in config/panel.toml – wie bisher.
+- Installiertes oder gepacktes Programm: Daten und eigene panel.toml in den üblichen Benutzerordnern des Systems,
+  die mitgelieferte panel.toml als Vorgabe.
+"""
 
 import os
 import secrets
+import sys
+import tomllib
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
+# Gepacktes Programm (PyInstaller): mitgelieferte Dateien liegen unter sys._MEIPASS, nicht neben dem Quellcode
+BUNDLE_DIR = Path(getattr(sys, "_MEIPASS", PROJECT_ROOT))
+SOURCE_CHECKOUT = not getattr(sys, "frozen", False) and (PROJECT_ROOT / "pyproject.toml").is_file()
+
+
+def _user_dir(kind: str) -> Path:
+    """Benutzerordner für "config" oder "data": unter Windows %APPDATA% bzw. %LOCALAPPDATA%, sonst XDG."""
+    if sys.platform == "win32":
+        var, fallback = ("APPDATA", "Roaming") if kind == "config" else ("LOCALAPPDATA", "Local")
+        return Path(os.environ.get(var) or Path.home() / "AppData" / fallback) / "verse-cockpit"
+    var, fallback = ("XDG_CONFIG_HOME", ".config") if kind == "config" else ("XDG_DATA_HOME", ".local/share")
+    return Path(os.environ.get(var) or Path.home() / fallback) / "verse-cockpit"
+
+
+# settings.toml liegt immer im Benutzerordner, nie im Projektordner: so landet die Passphrase nicht versehentlich im Repo
+CONFIG_DIR = _user_dir("config")
+SETTINGS_FILE = CONFIG_DIR / "settings.toml"
+DATA_DIR = PROJECT_ROOT / "data" if SOURCE_CHECKOUT else _user_dir("data")
+# Schlüssel in settings.toml → Umgebungsvariable mit gleicher Bedeutung (die Umgebungsvariable hat Vorrang)
+SETTINGS_KEYS = {"telemetry_passphrase": "SC_TELEMETRY_PASSPHRASE", "telemetry_addr": "SC_TELEMETRY_ADDR",
+                 "game_dir": "SC_GAME_DIR", "panel_host": "SC_PANEL_HOST", "panel_port": "SC_PANEL_PORT"}
 _STATE_BASE = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local" / "state"))
 STATE_DIR = _STATE_BASE / "verse-cockpit"
 _OLD_STATE_DIR = _STATE_BASE / "sc-explorer"  # Name vor der Umbenennung des Projekts
 DEFAULT_ADDR = "127.0.0.1:2942"
 
 _loaded = False
+_settings: dict[str, str] | None = None
+
+
+def settings() -> dict[str, str]:
+    """settings.toml als {Umgebungsvariable: Wert}; fehlende oder kaputte Datei → leer (mit Hinweis)."""
+    global _settings
+    if _settings is None:
+        _settings = {}
+        if SETTINGS_FILE.is_file():
+            try:
+                data = tomllib.loads(SETTINGS_FILE.read_text(encoding="utf-8"))
+            except (tomllib.TOMLDecodeError, UnicodeDecodeError) as err:
+                print(f"WARNUNG: {SETTINGS_FILE} ist nicht lesbar und wird ignoriert ({err})", file=sys.stderr)
+                data = {}
+            _settings = {env: str(data[key]) for key, env in SETTINGS_KEYS.items() if key in data}
+    return _settings
 
 
 def load_env() -> None:
@@ -34,8 +79,17 @@ def load_env() -> None:
 
 
 def get(name: str, default: str = "") -> str:
+    """Umgebungsvariable (auch aus .env), sonst Wert aus settings.toml, sonst default."""
     load_env()
-    return os.environ.get(name, default)
+    return os.environ.get(name) or settings().get(name) or default
+
+
+def favorites_file() -> Path:
+    """Eigene panel.toml im Benutzerordner (nur außerhalb des Quellcode-Checkouts), sonst die mitgelieferte."""
+    own = CONFIG_DIR / "panel.toml"
+    if not SOURCE_CHECKOUT and own.is_file():
+        return own
+    return BUNDLE_DIR / "config" / "panel.toml"
 
 
 def telemetry_addr() -> str:

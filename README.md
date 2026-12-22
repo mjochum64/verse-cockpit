@@ -84,6 +84,16 @@ In the game, open **Options → Comms, FOIP, VR & Head Tracking** and scroll to 
   The game generates this passphrase. It is **not** your RSI account password.
 - Leave **Local Services Access** at *Local Only*. The tools run on the same computer as the game.
 
+Instead of `.env` you can keep your settings in `settings.toml` in your user folder, outside the project folder:
+`~/.config/verse-cockpit/settings.toml` on Linux, `%APPDATA%\verse-cockpit\settings.toml` on Windows.
+
+```toml
+telemetry_passphrase = "<passphrase from the game>"
+# optional: game_dir = "…", telemetry_addr = "127.0.0.1:2942", panel_host = "0.0.0.0", panel_port = 8080
+```
+
+Environment variables and `.env` take precedence over `settings.toml`.
+
 Then sit in a pilot seat and check the connection:
 
 ```bash
@@ -293,6 +303,10 @@ GitHub Actions runs the same tests on Linux and Windows for every pull request a
 - Recordings from `verse-cockpit record` contain complete frames, including player name, location and balance.
 - Data is kept until you delete it. To delete everything, remove the `data/` folder and
   `~/.local/state/verse-cockpit/`. `data/` and `.env` are excluded from git.
+- Run from the project folder (as described here), the tools keep their data in `data/` and read favorites from
+  `config/panel.toml`. An installed copy without the project folder uses your user folders instead: data in
+  `~/.local/share/verse-cockpit/` (Windows: `%LOCALAPPDATA%\verse-cockpit\`), your own `panel.toml` next to
+  `settings.toml`, and otherwise the included favorites.
 
 ## Game actions
 
