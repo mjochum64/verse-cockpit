@@ -23,7 +23,7 @@ def status_name(status: int) -> str:
 def describe_rpc_error(err: grpc.aio.AioRpcError) -> str:
     code = err.code()
     hints = {
-        grpc.StatusCode.UNAUTHENTICATED: "Passphrase fehlt/falsch – neue Passphrase aus den Spieloptionen in .env eintragen",
+        grpc.StatusCode.UNAUTHENTICATED: "Passphrase fehlt/falsch – neue Passphrase aus den Spieloptionen eintragen (Einrichtung im Browser am Spiel-PC: /setup)",
         grpc.StatusCode.UNAVAILABLE: "Spiel nicht erreichbar (läuft es? Game Telemetry = Yes?) oder noch keine Passphrase",
         grpc.StatusCode.RESOURCE_EXHAUSTED: "zu viele falsche Passphrasen – Spiel sperrt kurz",
     }
@@ -31,13 +31,21 @@ def describe_rpc_error(err: grpc.aio.AioRpcError) -> str:
 
 
 class TelemetryClient:
-    def __init__(self, addr: str, passphrase: str):
-        if not passphrase:
-            raise AuthError("SC_TELEMETRY_PASSPHRASE ist nicht gesetzt (siehe .env.example)")
+    def __init__(self, addr: str, passphrase: str, require_passphrase: bool = True):
+        if not passphrase and require_passphrase:
+            raise AuthError("Passphrase fehlt: telemetry_passphrase in settings.toml oder SC_TELEMETRY_PASSPHRASE setzen")
         self.addr = addr
-        self._metadata = (("authorization", f"Bearer {passphrase}"),)
+        self.set_passphrase(passphrase)
         self._channel = grpc.aio.insecure_channel(addr)
         self._stub = api_pb2_grpc.GameTelemetryServiceStub(self._channel)
+
+    @property
+    def has_passphrase(self) -> bool:
+        return self._metadata is not None
+
+    def set_passphrase(self, passphrase: str) -> None:
+        """Neue Passphrase für alle folgenden Aufrufe (z. B. nach der Einrichtung im Browser)."""
+        self._metadata = (("authorization", f"Bearer {passphrase}"),) if passphrase else None
 
     async def close(self) -> None:
         await self._channel.close()
@@ -62,6 +70,9 @@ class TelemetryClient:
         def report(state: str, detail: str = "", code: str = "") -> None:
             if on_status:
                 on_status(state, detail, code)
+
+        if not self.has_passphrase:
+            raise AuthError("Passphrase fehlt")
 
         delay = 0.5
         while True:

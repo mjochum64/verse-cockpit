@@ -34,3 +34,16 @@ def test_windows_paths_in_overview(monkeypatch):
     monkeypatch.setattr(cli, "STUBS_ERROR", ImportError("x"))
     text = cli.overview()
     assert r".venv\Scripts\verse-cockpit panel --log" in text and r".venv\Scripts\python scripts\gen_proto.py" in text
+
+
+def test_packaged_app_without_command_starts_panel(monkeypatch):
+    seen = {}
+    monkeypatch.setattr(cli.sys, "frozen", True, raising=False)
+    monkeypatch.setattr(cli.sys, "argv", ["verse-cockpit"])
+    monkeypatch.setattr(cli, "STUBS_ERROR", None)
+    monkeypatch.setattr(cli, "cmd_panel", lambda args: seen.update(vars(args)) or 0)
+    try:
+        cli.main()
+    except SystemExit as e:
+        assert e.code == 0
+    assert seen["cmd"] == "panel" and seen["log"] and seen["open"]

@@ -6,6 +6,7 @@ Zwei Betriebsarten:
   die mitgelieferte panel.toml als Vorgabe.
 """
 
+import json
 import os
 import secrets
 import sys
@@ -76,6 +77,40 @@ def load_env() -> None:
         if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
             value = value[1:-1]
         os.environ.setdefault(key.strip(), value)
+
+
+def save_settings(**values: str) -> Path:
+    """Schlüssel aus SETTINGS_KEYS in settings.toml setzen (übrige Einträge bleiben), Datei nur für den Benutzer."""
+    global _settings
+    unknown = set(values) - set(SETTINGS_KEYS)
+    if unknown:
+        raise ValueError(f"unbekannte Einstellungen: {sorted(unknown)}")
+    data: dict = {}
+    if SETTINGS_FILE.is_file():
+        try:
+            data = tomllib.loads(SETTINGS_FILE.read_text(encoding="utf-8"))
+        except (tomllib.TOMLDecodeError, UnicodeDecodeError):
+            data = {}  # kaputte Datei wird ersetzt
+    data.update(values)
+    lines = ["# Verse Cockpit – Einstellungen (enthält die Telemetrie-Passphrase: nicht weitergeben)"]
+    for key, value in data.items():
+        if key in SETTINGS_KEYS and isinstance(value, (str, int)) and not isinstance(value, bool):
+            lines.append(f"{key} = {json.dumps(value, ensure_ascii=False)}")  # JSON-Strings sind gültige TOML-Strings
+    SETTINGS_FILE.parent.mkdir(parents=True, exist_ok=True)
+    SETTINGS_FILE.touch(mode=0o600)
+    os.chmod(SETTINGS_FILE, 0o600)  # auch eine schon vorhandene Datei, bevor die Passphrase hineinkommt
+    SETTINGS_FILE.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    _settings = None
+    return SETTINGS_FILE
+
+
+def passphrase_source() -> str:
+    """Woher die Passphrase kommt: "env" (Umgebung oder .env), "settings" oder "" (fehlt)."""
+    load_env()
+    env = os.environ.get("SC_TELEMETRY_PASSPHRASE", "")
+    if env and not env.startswith("<"):  # "<…>" ist der Platzhalter aus .env.example
+        return "env"
+    return "settings" if settings().get("SC_TELEMETRY_PASSPHRASE") else ""
 
 
 def get(name: str, default: str = "") -> str:

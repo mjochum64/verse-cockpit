@@ -104,6 +104,8 @@ def stack(tmp_path_factory) -> Stack:
     game_dir = tmp_path_factory.mktemp("LIVE")  # künstliches Game.log statt des echten aus der .env
     (game_dir / "Game.log").write_text(GAME_LOG_TEMPLATE.format(ts=time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime())))
     env = {**os.environ, "PYTHONUNBUFFERED": "1", "XDG_STATE_HOME": str(state),
+           # keine echte settings.toml des Benutzers lesen
+           "XDG_CONFIG_HOME": str(state / "config"), "APPDATA": str(state / "config"),
            "SC_TELEMETRY_PASSPHRASE": "mock-test-pass", "SC_TELEMETRY_ADDR": f"127.0.0.1:{grpc_port}",
            "SC_PANEL_TOKEN": PANEL_TOKEN, "SC_GAME_DIR": str(game_dir)}
     mock = _start(["mock"], env)
@@ -119,5 +121,38 @@ def stack(tmp_path_factory) -> Stack:
             out.append(panel.lines.get())
         raise TimeoutError("Panel nicht gestartet. Ausgabe:\n" + "".join(out)) from None
     yield Stack(f"http://127.0.0.1:{panel_port}", panel_port, panel, mock)
+    panel.stop()
+    mock.stop()
+
+
+@dataclass
+class SetupStack:
+    url: str
+    port: int
+    panel: Proc
+    mock: Proc
+    settings: Path  # settings.toml, die das Panel schreibt
+
+
+@pytest.fixture
+def setup_stack(tmp_path) -> SetupStack:
+    """Panel ohne Passphrase (wie beim ersten Start eines Pakets) gegen einen Mock mit Passphrase."""
+    if not (ROOT / "src/verse_cockpit/gen").is_dir():
+        pytest.skip("Python-Stubs fehlen: zuerst `python scripts/gen_proto.py` ausführen")
+    grpc_port, panel_port = free_port(), free_port()
+    config_home = tmp_path / "config"
+    base = {**os.environ, "PYTHONUNBUFFERED": "1", "XDG_STATE_HOME": str(tmp_path / "state"),
+            "XDG_CONFIG_HOME": str(config_home), "APPDATA": str(config_home),
+            "SC_TELEMETRY_ADDR": f"127.0.0.1:{grpc_port}", "SC_PANEL_TOKEN": PANEL_TOKEN, "SC_GAME_DIR": str(tmp_path)}
+    mock = _start(["mock"], {**base, "SC_TELEMETRY_PASSPHRASE": "mock-setup-pass"})
+    wait_port(grpc_port)
+    # leer gesetzt: verhindert, dass die .env des Projektordners eine Passphrase nachlädt
+    panel = _start(["panel", "--host", "0.0.0.0", "--port", str(panel_port)], {**base, "SC_TELEMETRY_PASSPHRASE": ""})
+    try:
+        wait_port(panel_port)
+    except TimeoutError:
+        mock.stop(); panel.stop()
+        raise
+    yield SetupStack(f"http://127.0.0.1:{panel_port}", panel_port, panel, mock, config_home / "verse-cockpit" / "settings.toml")
     panel.stop()
     mock.stop()

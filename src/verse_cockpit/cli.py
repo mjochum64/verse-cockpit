@@ -118,12 +118,13 @@ def cmd_perf_sessions(args) -> int:
 
 async def cmd_panel(args) -> int:
     from .panel.server import run
-    client = _client(args)
+    # ohne Passphrase trotzdem starten: sie lässt sich dann im Browser am Spiel-PC eintragen (/setup)
+    client = TelemetryClient(args.addr or config.telemetry_addr(), config.passphrase(), require_passphrase=False)
     host = args.host or config.get("SC_PANEL_HOST") or "0.0.0.0"
     port = args.port or int(config.get("SC_PANEL_PORT") or 8080)
     try:
         await run(client, host, port, config.panel_token(), Path(args.favorites), Path(args.session_db), args.log,
-                  args.game_dir)
+                  args.game_dir, args.open)
     finally:
         await client.close()
     return 0
@@ -211,6 +212,7 @@ def build_parser() -> argparse.ArgumentParser:
     pa.add_argument("--log", action="store_true", help="Session-Logger mitlaufen lassen")
     pa.add_argument("--session-db", default=str(DEFAULT_SESSION_DB))
     pa.add_argument("--game-dir", help="Spielordner mit Game.log (Default: SC_GAME_DIR oder automatisch suchen)")
+    pa.add_argument("--open", action="store_true", help="Browser an diesem PC öffnen und gleich koppeln")
     pa.set_defaults(func=cmd_panel)
 
     se = sub.add_parser("session", help="Session-Logger (Kontostand, Kontrakte, Orte)").add_subparsers(dest="session_cmd", required=True)
@@ -252,7 +254,8 @@ def overview() -> str:
     if STUBS_ERROR is not None:
         todo.append(f"Stubs erzeugen:  {py}")
     if not config.passphrase():
-        todo.append(f"Passphrase eintragen: in {config.SETTINGS_FILE} als telemetry_passphrase = \"…\" "
+        todo.append(f"Passphrase eintragen: am einfachsten `{exe} panel --open` starten und im Browser einrichten, "
+                    f"oder in {config.SETTINGS_FILE} als telemetry_passphrase = \"…\" "
                     "(oder SC_TELEMETRY_PASSPHRASE in .env); sie steht im Spiel unter "
                     "Options › Comms, FOIP, VR & Head Tracking")
     if todo:
@@ -265,7 +268,11 @@ def main() -> None:
     for stream in (sys.stdout, sys.stderr):
         if not stream.isatty():  # Windows: umgeleitete Ausgabe wäre sonst cp1252 und bricht z. B. bei „→“ ab
             stream.reconfigure(encoding="utf-8", errors="replace")
-    args = build_parser().parse_args()
+    argv = sys.argv[1:]
+    if not argv and getattr(sys, "frozen", False):
+        # gepacktes Programm per Doppelklick: Panel mit Session-Logger starten und den Browser öffnen
+        argv = ["panel", "--log", "--open"]
+    args = build_parser().parse_args(argv)
     if args.cmd is None:
         print(overview())
         sys.exit(1)

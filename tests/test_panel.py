@@ -6,6 +6,7 @@ import json
 import time
 
 import aiohttp
+import pytest
 
 from conftest import PANEL_TOKEN
 
@@ -158,3 +159,63 @@ def test_stats_api_when_logging(stack):
             assert body["logging"] is True and isinstance(body["data"], (list, dict))
             assert (await s.get(stack.url + "/api/stats/session?id=abc")).status == 400
     run(go())
+
+
+async def setup_state(s: aiohttp.ClientSession, url: str, want: str, timeout: float = 10) -> dict:
+    end = time.monotonic() + timeout
+    while time.monotonic() < end:
+        d = await (await s.get(url + "/setup/info")).json()
+        if d["state"] == want:
+            return d
+        await asyncio.sleep(0.2)
+    raise TimeoutError(f"Zustand {want} nicht erreicht, zuletzt {d}")
+
+
+def test_setup_without_passphrase_saves_it_and_connects(setup_stack):
+    st = setup_stack
+    async def go():
+        async with session(False) as s:  # ungekoppelt: keine Einrichtung, nur Kopplung
+            assert 'data-i18n="pair.title"' in await (await s.get(st.url + "/setup")).text()
+            assert (await s.get(st.url + "/setup/info")).status == 403
+            r = await s.post(st.url + "/setup", json={"passphrase": "x"}, headers={"Origin": st.url})
+            assert r.status == 403
+        async with session(True) as s:
+            assert 'data-i18n="setup.title"' in await (await s.get(st.url + "/")).text()  # erst einrichten
+            d = await setup_state(s, st.url, "setup")
+            assert d["source"] == "" and d["file"] == str(st.settings)
+            foreign = await s.post(st.url + "/setup", json={"passphrase": "x"}, headers={"Origin": "http://evil.example"})
+            assert foreign.status == 403
+            bad = await s.post(st.url + "/setup", json={"passphrase": " "}, headers={"Origin": st.url})
+            assert bad.status == 400 and (await bad.json())["code"] == "invalid"
+            assert not st.settings.exists()
+            # falsche Passphrase: gespeichert, aber vom Spiel abgelehnt
+            r = await s.post(st.url + "/setup", json={"passphrase": "wrong-pass"}, headers={"Origin": st.url})
+            assert (await r.json())["ok"]
+            await setup_state(s, st.url, "auth_error")
+            # richtige Passphrase: Panel verbindet ohne Neustart
+            r = await s.post(st.url + "/setup", json={"passphrase": "mock-setup-pass"}, headers={"Origin": st.url})
+            d = await r.json()
+            assert d["ok"] and d["source"] == "settings"
+            await setup_state(s, st.url, "connected")
+            assert 'telemetry_passphrase = "mock-setup-pass"' in st.settings.read_text(encoding="utf-8")
+            assert 'data-i18n="setup.title"' not in await (await s.get(st.url + "/")).text()  # jetzt das Panel
+    run(go())
+
+
+def test_setup_refused_from_other_devices(setup_stack):
+    st = setup_stack
+    from verse_cockpit.panel.server import _lan_ips
+    ip = _lan_ips()[0]
+    if ip.startswith("127."):
+        pytest.skip("kein Netzwerk-Interface außer Loopback")
+    url = f"http://{ip}:{st.port}"
+    async def go():
+        async with session(True) as s:
+            assert (await s.get(url + "/setup")).status == 403
+            assert (await s.get(url + "/setup/info")).status == 403
+            r = await s.post(url + "/setup", json={"passphrase": "mock-setup-pass"}, headers={"Origin": url})
+            assert r.status == 403
+            html = await (await s.get(url + "/")).text()
+            assert 'data-i18n="setup.title"' not in html  # Tablet sieht das Panel (mit Hinweis), nie die Einrichtung
+    run(go())
+    assert not st.settings.exists()
