@@ -41,6 +41,9 @@ def wait_port(port: int, timeout: float = 30) -> None:
 def main() -> int:
     folder = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "dist" / "verse-cockpit"
     exe = folder / ("verse-cockpit.exe" if sys.platform == "win32" else "verse-cockpit")
+    if sys.platform.startswith("linux"):
+        launcher = folder / "verse-cockpit.desktop"
+        assert launcher.is_file() and os.access(launcher, os.X_OK), "Starter verse-cockpit.desktop fehlt oder ist nicht ausführbar"
     tmp = Path(tempfile.mkdtemp(prefix="vc-smoke-"))
     grpc_port, panel_port = free_port(), free_port()
     env = {**os.environ, "PYTHONUNBUFFERED": "1", "SC_PANEL_TOKEN": TOKEN, "SC_TELEMETRY_ADDR": f"127.0.0.1:{grpc_port}",

@@ -37,6 +37,11 @@ def main() -> int:
         str(ROOT / "packaging" / "entry.py"),
     ], check=True, cwd=ROOT)
     system = {"win32": "windows", "darwin": "macos"}.get(sys.platform, "linux")
+    if system == "linux":
+        # Starter für den Dateimanager: öffnet das Programm in einem Terminal, damit PIN und Meldungen sichtbar sind
+        launcher = DIST / "verse-cockpit" / "verse-cockpit.desktop"
+        shutil.copyfile(ROOT / "packaging" / "verse-cockpit.desktop", launcher)
+        launcher.chmod(0o755)  # KDE startet nur ausführbare .desktop-Dateien ohne Rückfrage
     machine = {"amd64": "x64", "x86_64": "x64", "arm64": "arm64", "aarch64": "arm64"}.get(platform.machine().lower(), platform.machine().lower())
     name = f"verse-cockpit-{version}-{system}-{machine}"
     fmt = "zip" if system == "windows" else "gztar"
