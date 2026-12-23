@@ -4,35 +4,54 @@ All notable changes to this project are documented here. Versions follow [Semant
 From 1.0.0 on, an incompatible change to the commands, `config/panel.toml` or the stored data raises the major
 version; support for a new game patch (new files in `proto/`) raises the minor version.
 
-## [Unreleased]
+## [1.1.0] – 2026-12-23
+
+Simple install: ready-made packages for Windows and Linux, no Python needed, and the passphrase is set up in the
+browser.
+
+**Compatible with:** Star Citizen Alpha 5.0.0, SDK release `sc-5.0.4`, schema `sc.game.telemetry.v1` (unchanged).
 
 ### Added
-
-- Settings can be kept in `settings.toml` in the user folder (`~/.config/verse-cockpit/` on Linux,
-  `%APPDATA%\verse-cockpit\` on Windows) instead of `.env`. Environment variables and `.env` still take precedence.
-- Groundwork for installable packages: outside the project folder, data goes to the user's data folder
-  (`~/.local/share/verse-cockpit/`, `%LOCALAPPDATA%\verse-cockpit\`) and favorites come from an own `panel.toml` in the
-  user folder or the included one. Running from the project folder is unchanged.
-- **Setup in the browser:** the panel starts without a passphrase and shows a setup page in the browser on the game
-  PC (only there, never on paired tablets or phones). The passphrase is saved in `settings.toml` and the panel
-  connects without a restart. After a rejected passphrase, a new one can be entered at `/setup`.
-- `verse-cockpit panel --open` opens the browser on the game PC and pairs it. A packaged build started without a
-  command (double-click) runs `panel --log --open`.
 
 - **Ready-made packages** for Windows (ZIP) and Linux (tar.gz) with Python, gRPC and the panel included: unpack,
   start, set up in the browser. GitHub Actions builds them for every version tag, checks each with a smoke test
   (setup and connection against the mock) and attaches them to the release.
 - The Linux package includes a launcher, `verse-cockpit.desktop`: a double-click in the file manager opens the program
-  in a terminal window, so the pairing PIN and messages are visible (checked with KDE Plasma; GNOME's file manager does not run such files).
+  in a terminal window, so the pairing PIN and messages are visible.
+- Started without a command (double-click), a package runs `panel --log --open`: cockpit panel with session logger,
+  browser opened on the game PC and paired.
+- **Setup in the browser:** the panel starts without a passphrase and shows a setup page in the browser on the game
+  PC (only there, never on paired tablets or phones). The passphrase is saved in `settings.toml` and the panel
+  connects without a restart. After a rejected passphrase, a new one can be entered at `/setup`.
+- `verse-cockpit panel --open` opens the browser on the game PC and pairs it.
+- Settings can be kept in `settings.toml` in the user folder (`~/.config/verse-cockpit/` on Linux,
+  `%APPDATA%\verse-cockpit\` on Windows) instead of `.env`. Environment variables and `.env` still take precedence.
+- Outside the project folder (packages, installed copies), data goes to the user's data folder
+  (`~/.local/share/verse-cockpit/`, `%LOCALAPPDATA%\verse-cockpit\`) and favorites come from an own `panel.toml` next
+  to `settings.toml` or the included one. Running from the project folder is unchanged.
 - `scripts/build_package.py` builds a package locally (`pip install -e ".[package]"`), `scripts/smoke_package.py`
   tests it.
-- A second panel on the same port reports "port in use" instead of a traceback; started by double-click, it opens the
-  running panel in the browser, and the window stays open after an error.
 
 ### Changed
 
 - The panel no longer stops reading telemetry after the game rejects the passphrase; it waits for a new one from the
   setup page.
+- A second panel on the same port reports "port in use" instead of a traceback; started by double-click, it opens the
+  running panel in the browser, and the window stays open after an error.
+
+### Confirmed
+
+- Linux package started on EndeavourOS (KDE Plasma), from a terminal and with the launcher.
+  Existing pairings stay valid, because the package uses the same panel token as a source install.
+- Windows package built and smoke-tested by CI on `windows-latest`.
+
+### Known limitations
+
+- The Windows package is not signed: Windows shows a warning about an unknown publisher (**More info** → **Run
+  anyway**). It has not yet been tried with the real game on Windows; reports are welcome.
+- No installer: the packages are archives to unpack. Linux is a tar.gz, not an AppImage. GNOME's file manager does
+  not run the launcher; start `./verse-cockpit` in a terminal there.
+- No macOS package.
 
 ## [1.0.0] – 2026-12-20
 
@@ -320,7 +339,7 @@ First public release (beta).
 - The panel uses plain HTTP; use it only on a home network you trust.
 - Command-line output is in German.
 
-[Unreleased]: https://github.com/mjochum64/verse-cockpit/compare/v1.0.0...HEAD
+[1.1.0]: https://github.com/mjochum64/verse-cockpit/releases/tag/v1.1.0
 [1.0.0]: https://github.com/mjochum64/verse-cockpit/releases/tag/v1.0.0
 [0.5.1]: https://github.com/mjochum64/verse-cockpit/releases/tag/v0.5.1
 [0.5.0]: https://github.com/mjochum64/verse-cockpit/releases/tag/v0.5.0
