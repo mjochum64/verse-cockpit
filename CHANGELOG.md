@@ -22,6 +22,8 @@ version; support for a new game patch (new files in `proto/`) raises the minor v
 - **Ready-made packages** for Windows (ZIP) and Linux (tar.gz) with Python, gRPC and the panel included: unpack,
   start, set up in the browser. GitHub Actions builds them for every version tag, checks each with a smoke test
   (setup and connection against the mock) and attaches them to the release.
+- The Linux package includes a launcher, `verse-cockpit.desktop`: a double-click in the file manager opens the program
+  in a terminal window, so the pairing PIN and messages are visible (checked with KDE Plasma; GNOME's file manager does not run such files).
 - `scripts/build_package.py` builds a package locally (`pip install -e ".[package]"`), `scripts/smoke_package.py`
   tests it.
 - A second panel on the same port reports "port in use" instead of a traceback; started by double-click, it opens the

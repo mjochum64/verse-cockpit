@@ -94,3 +94,13 @@ def test_alarm_config_ignores_bad_values(tmp_path):
     assert (got["thirst"], got["shields"], got["crimestat"]) == (ALARM_DEFAULTS["thirst"], ALARM_DEFAULTS["shields"], True)
     assert "unknown" not in got
     assert load_alarms(tmp_path / "missing.toml") == ALARM_DEFAULTS
+
+
+def test_linux_launcher_starts_program_next_to_it_in_a_terminal():
+    import configparser
+    cp = configparser.ConfigParser(interpolation=None, strict=True)
+    cp.optionxform = str
+    cp.read(ROOT / "packaging" / "verse-cockpit.desktop", encoding="utf-8")
+    entry = cp["Desktop Entry"]
+    assert entry["Type"] == "Application" and entry["Terminal"] == "true"
+    assert entry["Exec"].endswith("%k") and "exec ./verse-cockpit" in entry["Exec"]

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Verse Cockpit
+Comment=Cockpit panel for Star Citizen telemetry
+Comment[de]=Cockpit-Panel für die Star-Citizen-Telemetrie
+# %k ist der Pfad dieser Datei: das Programm daneben starten, egal wohin der Ordner entpackt wurde
+Exec=sh -c "cd \\"\\$(dirname \\"\\$0\\")\\" && exec ./verse-cockpit" %k
+Terminal=true
+Icon=input-gaming
+Categories=Game;

@@ -41,8 +41,11 @@ Ohne Python. Das Paket für dein System aus dem
   `verse-cockpit.exe` doppelklicken. Windows warnt eventuell vor einem unbekannten Herausgeber (das Programm ist nicht
   signiert): **Weitere Informationen** und **Trotzdem ausführen** klicken. Fragt die Firewall, den Zugriff nur für
   **private Netzwerke** erlauben.
-- **Linux:** `verse-cockpit-<Version>-linux-x64.tar.gz` entpacken und `verse-cockpit/verse-cockpit` im Terminal
-  starten, damit die Kopplungs-PIN sichtbar ist.
+- **Linux:** `verse-cockpit-<Version>-linux-x64.tar.gz` entpacken und im Ordner `verse-cockpit` auf **Verse Cockpit**
+  (`verse-cockpit.desktop`) doppelklicken. Das öffnet das Programm in einem Terminalfenster, damit die Kopplungs-PIN
+  sichtbar ist. Das geht unter KDE Plasma und sollte unter Xfce, Cinnamon und MATE genauso gehen; beim ersten Mal fragt der Dateimanager eventuell,
+  ob er der Datei vertrauen bzw. sie ausführen soll. Der Dateimanager von GNOME startet solche Dateien nicht: dort im
+  Terminal in diesem Ordner `./verse-cockpit` ausführen.
 
 Ohne Befehl gestartet, läuft das Cockpit-Panel mit Session-Logger, und der Browser öffnet sich. Beim ersten Mal zeigt
 er eine kurze Einrichtung: Telemetrie im Spiel einschalten (siehe [unten](#einrichtung)), auf **Game Telemetry
