@@ -302,6 +302,12 @@ not true "1 % lows". For fair comparisons, measure at the same place in a simila
 
 ## Trade routes
 
+<p align="center">
+  <img src="docs/images/trade-desktop.png" alt="Trade tab in a desktop browser" width="68%">
+  <img src="docs/images/trade-phone.png" alt="Trade tab on a phone" width="23%">
+</p>
+<p align="center"><sub>Built-in mock server (Cutlass Black near Daymar) with real UEX prices from December 2026.</sub></p>
+
 In the panel, the **Trade** tab shows the routes for the ship you sit in, your balance and your location, and updates
 when they change. You can enter a smaller cargo hold (for example when part of it is already full), put nearby buy
 terminals first or include all systems. On the command line:
