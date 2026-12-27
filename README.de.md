@@ -24,6 +24,7 @@ Inoffizielle Werkzeuge für die lokale **Star Citizen Telemetry API** (SDK 5.0.4
 - **Cockpit-Panel:** Webseite für Handy, Tablet oder Zweitrechner im Heimnetz mit Live-Status (Schiff, Quantum, Warnpanel, Pilot, Kontrakt) und Buttons/Tasten für Spielaktionen; Tabs für Flug (mit Quantum), Systeme und Zu Fuß zeigen große Werte neben den passenden Buttons, ausgelegt fürs Tablet; Alarme (Banner, Ton, Sprache) bei Hunger, Durst, Quantum-Ankunft, CrimeStat, Schilden, Treibstoff, Raketen und ablaufenden Kontrakten
 - **Session-Logger:** protokolliert Kontostand, Kontrakte (mit echtem Ergebnis aus dem `Game.log` des Spiels und geschätztem Ertrag), Orte, Quantum-Sprünge, Tode und CrimeStat
 - **Performance-Logger:** zeichnet FPS, Frametimes, Ping und Server-FPS auf und vergleicht Läufe per Label (z. B. Proton-Versionen)
+- **Handelsrouten:** schlägt vor, welche Ware du wo kaufen und wo verkaufen kannst, passend zu Kontostand, Frachtraum und Standort; Preise von [UEX Corp](https://uexcorp.space) (von Spielern gemeldet)
 - Hilfswerkzeuge: `check`, `actions`, `trigger`, `record` sowie ein **Mock-Server** zum Testen ohne Spiel
 
 Doku: [docs/api-overview.md](docs/api-overview.md) · [docs/use-cases.md](docs/use-cases.md)
@@ -265,6 +266,30 @@ In beiden Fällen:
 Die Daten liegen in `data/perf.sqlite`. Jedes Sample ist ein ~1-s-Mittelwert des Spiels; P1/P5 sind Perzentile dieser
 Sekundenmittel, keine echten „1 % lows“. Für faire Vergleiche am selben Ort und in ähnlicher Situation messen.
 
+## Handelsrouten
+
+```bash
+.venv/bin/verse-cockpit trade                          # Kontostand, Schiff und Standort aus dem laufenden Spiel
+.venv/bin/verse-cockpit trade --near-first             # Routen mit Kaufort in deiner Nähe zuerst
+.venv/bin/verse-cockpit trade --capital 250000 --ship "Cutlass Black" --at "Stanton > microTech > Port Tressler"
+.venv/bin/verse-cockpit trade --scu 96 --all-systems --max-age 24
+```
+
+Läuft das Spiel, liest der Befehl Kontostand, das Schiff, in dem du sitzt, und deinen Standort aus der Telemetrie.
+Ohne Spiel `--capital` und `--ship` (oder `--scu`) angeben, optional `--at`. Ausgegeben werden die lohnendsten Routen
+im aktuellen Sternsystem: Ware, Kauf- und Verkaufsort, Menge in SCU, Einsatz, Gewinn, Alter der Preise und wie nah der
+Kaufort ist. Jede Ware erscheint pro Kaufort nur einmal, mit dem besten Verkaufsort.
+
+- **Daten:** Preise, Terminals und Schiffe kommen aus der öffentlichen [UEX-Corp-API](https://uexcorp.space). Spieler
+  melden diese Preise; sie können veraltet oder falsch sein, also vor dem Kauf im Spiel prüfen. Preise älter als 72
+  Stunden werden ignoriert (`--max-age`). Die Daten bleiben 30 Minuten in `data/cache/`; `--refresh` lädt neu.
+- **Datenschutz:** Der Befehl lädt die komplette Preisliste und rechnet auf deinem Rechner. Kontostand, Schiff und
+  Standort werden nirgendwohin gesendet.
+- **Grenzen:** Die Menge ist durch Frachtraum, Geld und den gemeldeten Bestand begrenzt. `?` heißt Bestand unbekannt,
+  `*` Nachfrage am Verkaufsort unbekannt (das Spiel nimmt eventuell nicht alles ab). Was schon im Frachtraum liegt,
+  meldet die Telemetrie nicht: Der Befehl nimmt ihn als leer an. Flugstrecken fehlen noch; die Spalte „Kaufort“
+  vergleicht nur Station, Mond, Planet und System.
+
 ## Testen ohne Spiel
 
 ```bash
@@ -303,6 +328,8 @@ GitHub Actions führt dieselben Tests bei jedem Pull Request und jedem Push auf 
   Ergebnis; Spielername und Spieler-ID aus denselben Zeilen werden ignoriert.
 - `data/perf.sqlite` (Performance-Logger): Leistungswerte, Label, Notiz, Ort und Shard-Name.
 - Mitschnitte von `verse-cockpit record` enthalten vollständige Frames, auch Spielername, Ort und Kontostand.
+- `verse-cockpit trade` lädt öffentliche Preisdaten von UEX Corp und speichert sie in `data/cache/`. Über dich wird
+  nichts gesendet.
 - Die Daten bleiben, bis du sie löschst. Alles löschen: Ordner `data/` und `~/.local/state/verse-cockpit/` entfernen.
 - Aus dem Projektordner gestartet (wie hier beschrieben), liegen die Daten in `data/` und die Favoriten in
   `config/panel.toml`. Eine installierte Kopie ohne Projektordner nutzt stattdessen die Benutzerordner: Daten in

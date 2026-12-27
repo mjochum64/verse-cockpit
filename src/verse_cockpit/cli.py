@@ -2,7 +2,9 @@
 
 import argparse
 import asyncio
+import re
 import sys
+import time
 from pathlib import Path
 
 import grpc
@@ -53,6 +55,71 @@ async def cmd_check(args) -> int:
         return 1
     finally:
         await client.close()
+
+
+async def _trade_context(args) -> dict:
+    """Kontostand, Schiff und Standort aus einem Telemetrie-Frame; leer, wenn das Spiel nicht erreichbar ist."""
+    if args.offline or STUBS_ERROR is not None or not config.passphrase():
+        return {}
+    client = TelemetryClient(args.addr or config.telemetry_addr(), config.passphrase())
+    try:
+        async def first():
+            async for f in client.frames(reconnect=False):
+                return f
+        frame = await asyncio.wait_for(first(), timeout=5)
+    except (asyncio.TimeoutError, grpc.aio.AioRpcError, AuthError):
+        return {}
+    finally:
+        await client.close()
+    if frame is None:
+        return {}
+    ctx: dict = {}
+    if frame.HasField("actor"):
+        st = frame.actor.state
+        ctx["capital"] = st.uec_balance
+        ctx["location"] = [l.display_name or l.id for l in st.location.hierarchy]
+    if frame.HasField("vehicle") and frame.vehicle.state.name:
+        ctx["ship"] = frame.vehicle.state.name
+    return ctx
+
+
+async def cmd_trade(args) -> int:
+    from . import trade
+    ctx = await _trade_context(args)
+    try:
+        market = await asyncio.to_thread(trade.load_market, config.DATA_DIR / "cache", args.refresh)
+    except trade.MarketError as err:
+        print(f"FEHLER: {err}")
+        return 1
+    capital = args.capital if args.capital is not None else ctx.get("capital")
+    location = [x for x in re.split(r"\s*[>›]\s*", args.at.strip()) if x] if args.at else ctx.get("location", [])
+    ship_name = args.ship or ctx.get("ship")
+    vehicle = trade.find_vehicle(market["vehicles"], ship_name) if ship_name else None
+    scu = args.scu if args.scu is not None else (int(vehicle["scu"]) if vehicle and vehicle.get("scu") else None)
+    missing = []
+    if capital is None:
+        missing.append("Kapital (--capital, oder Spiel mit Telemetrie starten)")
+    if not scu:
+        missing.append(f"Frachtraum in SCU (--scu{'; Schiff ' + repr(ship_name) + ' unbekannt oder ohne Frachtraum' if ship_name else ', --ship oder im Schiff sitzen'})")
+    if missing:
+        print("FEHLER: Es fehlt " + " und ".join(missing) + ".")
+        return 1
+    system = None if args.all_systems else (args.system or trade.location_system(market["terminals"], location))
+    containers = trade._sizes(vehicle.get("container_sizes")) if vehicle and not args.scu else None
+    routes = trade.find_routes(market, capital, scu, location, system, containers,
+                               None if args.max_age <= 0 else args.max_age)
+    if args.near_first:
+        routes.sort(key=lambda r: (-r.near, -r.profit))
+    src = "Telemetrie" if ctx else "Eingabe"
+    print(f"Kapital {trade._money(capital)} aUEC · Frachtraum {scu} SCU"
+          + (f" ({vehicle['name_full']})" if vehicle and not args.scu else "")
+          + f" · Standort {' › '.join(location) or 'unbekannt'} · System {system or 'alle'} · Quelle {src}")
+    print(trade.format_routes(routes, args.limit))
+    age = (time.time() - min(market["fetched_at"].values())) / 60
+    print(f"Daten: {trade.SOURCE}; geladen vor {age:.0f} min"
+          + (f" (UEX nicht erreichbar, gespeicherte Daten: {', '.join(market['stale'])})" if market["stale"] else "") + ".")
+    print("Ohne Gewähr: Preise und Bestände können sich geändert haben. Vor dem Kauf im Spiel prüfen.")
+    return 0
 
 
 async def cmd_actions(args) -> int:
@@ -179,6 +246,20 @@ def build_parser() -> argparse.ArgumentParser:
     sub = p.add_subparsers(dest="cmd")  # ohne Befehl: Übersicht statt argparse-Fehler (siehe overview)
 
     sub.add_parser("check", help="Verbindung zum Spiel testen").set_defaults(func=cmd_check)
+
+    tr = sub.add_parser("trade", help="lohnende Handelsrouten für Kapital, Schiff und Standort (Preise: UEX)")
+    tr.add_argument("--capital", type=float, help="Kapital in aUEC (Default: Kontostand aus der Telemetrie)")
+    tr.add_argument("--scu", type=int, help="Frachtraum in SCU (Default: Schiff aus der Telemetrie bzw. --ship)")
+    tr.add_argument("--ship", help='Schiff, z. B. "Cutlass Black" (Default: das Schiff, in dem du sitzt)')
+    tr.add_argument("--at", metavar="ORT", help='Standort, z. B. "Stanton > microTech > New Babbage" (Default: Telemetrie)')
+    tr.add_argument("--system", help="nur dieses Sternsystem (Default: das, in dem du bist)")
+    tr.add_argument("--all-systems", action="store_true", help="alle Sternsysteme")
+    tr.add_argument("--max-age", type=float, default=72, metavar="STUNDEN", help="ältere Preise ignorieren (0 = alle; Default 72)")
+    tr.add_argument("--near-first", action="store_true", help="Routen mit Kaufort in deiner Nähe zuerst")
+    tr.add_argument("--limit", type=int, default=10)
+    tr.add_argument("--refresh", action="store_true", help="Preise neu laden, Zwischenspeicher (30 min) ignorieren")
+    tr.add_argument("--offline", action="store_true", help="nicht mit dem Spiel verbinden")
+    tr.set_defaults(func=cmd_trade)
     sub.add_parser("actions", help="auslösbare Aktionen auflisten").set_defaults(func=cmd_actions)
 
     t = sub.add_parser("trigger", help="eine Aktion einmal auslösen")
