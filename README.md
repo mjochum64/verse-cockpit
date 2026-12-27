@@ -191,12 +191,13 @@ only after a tap, so tap the panel once after loading it. Thresholds are set und
 `config/panel.toml`; `0` turns a threshold alarm off. Shield alarms are skipped while shields are switched off.
 
 **Tabs:** the bar on the left (at the top on narrow screens) switches between **Overview** (everything on one
-page), **Flight**, **Systems** and **On foot**. Each tab shows large values next to its buttons. The flight tab
+page), **Flight**, **Systems**, **On foot** and **Trade**. Each tab shows large values next to its buttons. The flight tab
 also covers quantum travel: in NAV mode, while the quantum drive spools up and during a jump, it shows the quantum
 state, destination, spool and calibration, and the time to arrival. A line at the top shows where you are and the
 next objective of the tracked contract. **On foot** shows location, jurisdiction, CrimeStat, the contract and your
 vitals, with buttons for mobiGlas, star map, helmet, flashlight and visor wipe, and every emote the game offers
-(labelled like the chat commands, e.g. `/wave`). To choose which favorites appear in a tab, add `tab` to the favorite in `config/panel.toml`, for example
+(labelled like the chat commands, e.g. `/wave`). **Trade** lists trade routes for your balance, ship and location
+(see [Trade routes](#trade-routes)). To choose which favorites appear in a tab, add `tab` to the favorite in `config/panel.toml`, for example
 `tab = "flight"` or `tab = ["flight", "systems"]`; the overview always shows all of them. The tab names `quantum` and
 `pilot` from earlier versions still work and mean `flight` and `onfoot`. The chosen tab is stored in the browser and in
 the address, so `http://<address>:8080/#flight` opens the flight tab directly. Each device remembers its own tab.
@@ -300,6 +301,10 @@ Each sample is the game's own average over about one second. P1/P5 are percentil
 not true "1 % lows". For fair comparisons, measure at the same place in a similar situation.
 
 ## Trade routes
+
+In the panel, the **Trade** tab shows the routes for the ship you sit in, your balance and your location, and updates
+when they change. You can enter a smaller cargo hold (for example when part of it is already full), put nearby buy
+terminals first or include all systems. On the command line:
 
 ```bash
 .venv/bin/verse-cockpit trade                          # balance, ship and location from the running game

@@ -229,3 +229,24 @@ def test_second_panel_on_same_port_reports_port_in_use(stack):
                        env={**__import__("os").environ, "SC_TELEMETRY_PASSPHRASE": "", "SC_PANEL_TOKEN": "x"})
     assert r.returncode == 1
     assert "belegt" in r.stdout and "Traceback" not in r.stdout + r.stderr
+
+
+def test_trade_api_uses_ship_location_and_balance_from_the_game(stack):
+    async def go():
+        async with session(False) as s:
+            assert (await s.get(stack.url + "/api/trade")).status == 401
+        async with session(True) as s:
+            async with s.ws_connect(stack.url.replace("http", "ws") + "/ws", headers={"Origin": stack.url}) as ws:
+                await next_msg(ws, "frame")  # Panel hat einen Frame vom Mock
+            body = await (await s.get(stack.url + "/api/trade")).json()
+            assert body["ship_full"] == "Drake Cutlass Black" and body["scu"] == 46 and body["system"] == "Stanton"
+            assert body["capital"] > 0 and body["live"] and not body["missing"]
+            r = body["routes"][0]
+            assert (r["commodity"], r["buy_terminal"], r["sell_terminal"], r["near"]) == \
+                ("Testium", "Test Outpost Daymar", "Test Market Area18", 3)  # Mock steht bei Daymar: gleicher Mond
+            assert r["units"] == min(46, body["capital"] // 100)
+            body = await (await s.get(stack.url + "/api/trade?scu=10")).json()
+            assert body["scu"] == 10 and body["routes"][0]["units"] <= 10
+            body = await (await s.get(stack.url + "/api/trade?scu=abc&capital=-5")).json()
+            assert body["scu"] == 46 and body["capital"] > 0  # ungültige Eingaben werden ignoriert
+    run(go())

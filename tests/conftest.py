@@ -5,6 +5,7 @@ temporären Ordner, nicht in ~/.local/state.
 """
 from __future__ import annotations
 
+import json
 import os
 import queue
 import re
@@ -94,6 +95,30 @@ GAME_LOG_TEMPLATE = (
 )
 
 
+def write_trade_cache(cache: Path) -> None:
+    """Künstliche, frische UEX-Daten passend zum Mock (Cutlass Black bei Daymar), damit das Panel nicht ins Netz geht."""
+    cache.mkdir(parents=True, exist_ok=True)
+    now = time.time()
+
+    def term(id, name, planet, moon=None):
+        return {"id": id, "name": name, "nickname": name, "type": "commodity", "star_system_name": "Stanton",
+                "planet_name": planet, "orbit_name": planet, "moon_name": moon, "space_station_name": None,
+                "city_name": None, "outpost_name": name, "max_container_size": 32, "is_available_live": 1}
+
+    data = {
+        "terminals": [term(1, "Test Outpost Daymar", "Crusader", "Daymar"), term(2, "Test Market Area18", "ArcCorp")],
+        "commodities_prices_all": [
+            {"id_terminal": 1, "id_commodity": 7, "commodity_name": "Testium", "price_buy": 100, "price_sell": 0,
+             "scu_buy": 1000, "scu_sell": 0, "container_sizes": "1,2,4,8,16,32", "date_modified": now - 3600},
+            {"id_terminal": 2, "id_commodity": 7, "commodity_name": "Testium", "price_buy": 0, "price_sell": 150,
+             "scu_buy": 0, "scu_sell": 0, "container_sizes": "1,2,4,8,16,32", "date_modified": now - 3600}],
+        "vehicles": [{"name": "Cutlass Black", "name_full": "Drake Cutlass Black", "slug": "drake-cutlass-black",
+                      "scu": 46, "container_sizes": "1,2,4,8,16"}],
+    }
+    for name, rows in data.items():
+        (cache / f"uex-{name}.json").write_text(json.dumps({"fetched_at": now, "data": rows}))
+
+
 @pytest.fixture(scope="session")
 def stack(tmp_path_factory) -> Stack:
     """Mock-Server und Panel (mit Session-Logger) für alle Tests einer Sitzung."""
@@ -108,10 +133,11 @@ def stack(tmp_path_factory) -> Stack:
            "XDG_CONFIG_HOME": str(state / "config"), "APPDATA": str(state / "config"),
            "SC_TELEMETRY_PASSPHRASE": "mock-test-pass", "SC_TELEMETRY_ADDR": f"127.0.0.1:{grpc_port}",
            "SC_PANEL_TOKEN": PANEL_TOKEN, "SC_GAME_DIR": str(game_dir)}
+    write_trade_cache(state / "cache")
     mock = _start(["mock"], env)
     wait_port(grpc_port)
     panel = _start(["panel", "--host", "127.0.0.1", "--port", str(panel_port), "--log",
-                    "--session-db", str(state / "sessions.sqlite")], env)
+                    "--session-db", str(state / "sessions.sqlite"), "--trade-cache", str(state / "cache")], env)
     try:
         wait_port(panel_port)
     except TimeoutError:

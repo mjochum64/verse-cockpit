@@ -14,6 +14,9 @@ version; support for a new game patch (new files in `proto/`) raises the minor v
   locally and sends nothing about you. Options: `--system`/`--all-systems`, `--max-age`, `--near-first`, `--limit`,
   `--refresh`, `--offline`. In the Linux package, HTTPS falls back to the distribution's certificate bundle (the
   bundled OpenSSL from the Ubuntu build machine looks in `/usr/lib/ssl`, which Arch, Fedora and others do not have).
+- **Trade tab in the panel:** the same routes for the ship you sit in, your balance and location, recalculated when
+  they change (at most every 15 seconds, otherwise every 5 minutes). Options for a smaller cargo hold, nearby buy
+  terminals first and all systems are remembered per device. New endpoint `/api/trade` (paired devices only).
 
 ## [1.1.0] – 2026-12-23
 

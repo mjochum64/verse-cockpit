@@ -129,6 +129,21 @@
     #view-onfoot > section:last-child { max-height: calc(100dvh - 74px); } }
   .emotes { display: flex; flex-wrap: wrap; gap: 6px; overflow-y: auto; min-height: 0; flex: 1; align-content: flex-start; }
   .emotes button.act { min-height: 36px; padding: 4px 10px; font-size: 14px; }
+  /* ---------- Handel ---------- */
+  #view-trade { padding: 12px; }
+  .trade h2 button.act { min-height: 0; padding: 2px 10px; }
+  .tr-opts { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; margin: 10px 0; font-size: 14px; }
+  .tr-opts input[type=number] { width: 90px; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--line); background: #0f151c; color: var(--text); font: inherit; }
+  .tr-opts input[type=checkbox] { width: 18px; height: 18px; vertical-align: -3px; accent-color: var(--accent); }
+  .tr-table { width: 100%; border-collapse: collapse; font-size: 15px; }
+  .tr-table th { text-align: left; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--dim); font-weight: 600; padding: 4px 8px; border-bottom: 1px solid var(--line); }
+  .tr-table td { padding: 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  .tr-table .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .tr-table .profit { color: var(--ok); font-weight: 700; }
+  .tr-table .where { font-size: 12px; color: var(--dim); }
+  .tr-table tr.old td { opacity: .65; }
+  .tr-foot { font-size: 12px; margin-top: 10px; }
+  @media (max-width: 600px) { .tr-table .hide-s { display: none; } .tr-table { font-size: 14px; } .tr-table td, .tr-table th { padding: 6px 4px; } }
   @media (max-width: 600px) { .fl-tiles, .fl-tiles.four { grid-template-columns: repeat(2, minmax(0, 1fr)); } .tile { min-height: 64px; } }
   .tile.w2 { grid-column: span 2; } .tile.w3 { grid-column: 1 / -1; }
   .tile .v.wrap { white-space: normal; overflow: visible; font-size: clamp(16px, min(3vh, 4.4vw), 26px); line-height: 1.25; }
@@ -159,6 +174,7 @@
   <button class="tab" role="tab" data-tab="flight" data-i18n="tab.flight"></button>
   <button class="tab" role="tab" data-tab="systems" data-i18n="tab.systems"></button>
   <button class="tab" role="tab" data-tab="onfoot" data-i18n="tab.onfoot"></button>
+  <button class="tab" role="tab" data-tab="trade" data-i18n="tab.trade"></button>
 </nav>
 <div id="views">
 <main id="view-overview" class="view" role="tabpanel">
@@ -210,6 +226,19 @@
     <div class="favs big three" data-favs="onfoot"></div>
     <div class="fl-sub" data-i18n="of.emotes"></div>
     <div id="emotes" class="emotes"></div>
+  </section>
+</div>
+<div id="view-trade" class="view" role="tabpanel" hidden>
+  <section class="card trade">
+    <h2><span data-i18n="tr.title"></span><button id="tr-reload" class="act" type="button" data-i18n="btn.reload"></button></h2>
+    <div id="tr-ctx" class="muted"></div>
+    <div class="tr-opts">
+      <label><span data-i18n="tr.scu"></span> <input id="tr-scu" type="number" min="1" max="100000" inputmode="numeric"></label>
+      <label><input id="tr-near" type="checkbox"> <span data-i18n="tr.near"></span></label>
+      <label><input id="tr-all" type="checkbox"> <span data-i18n="tr.all"></span></label>
+    </div>
+    <div id="tr-body" class="muted" data-i18n="tr.loading"></div>
+    <div id="tr-foot" class="tr-foot muted"></div>
   </section>
 </div>
 </div>
@@ -655,9 +684,90 @@ function renderOnFoot(f) {
     </div>` : ""}`;
 }
 
+// ---------- Handel ----------
+// Routen rechnet der Server (Preise von UEX, lokal); neu laden beim Öffnen des Tabs, wenn sich Schiff, Ort oder
+// Kontostand ändern (höchstens alle 15 s) und spätestens alle 5 Minuten.
+let tradeKey = "", tradeAt = 0, tradeBusy = false;
+const trScu = $("tr-scu"), trNear = $("tr-near"), trAll = $("tr-all");
+trScu.value = localStorage.getItem("sc_trade_scu") || "";
+trNear.checked = localStorage.getItem("sc_trade_near") === "1";
+trAll.checked = localStorage.getItem("sc_trade_all") === "1";
+const fmtNum = (v) => Math.round(v).toLocaleString(LOCALE);
+const fmtAge = (h) => h < 48 ? t("tr.age_h", { n: Math.round(h) }) : t("tr.age_d", { n: Math.round(h / 24) });
+function tradeContextKey(f) {
+  const st = f && f.actor && f.actor.state;
+  const loc = st && st.location && (st.location.hierarchy || []).map((l) => l.display_name || l.id).join(">");
+  return [f && f.vehicle && f.vehicle.state && f.vehicle.state.name, loc, st && st.uec_balance].join("|");
+}
+async function loadTrade(refresh) {
+  if (tradeBusy) return;
+  tradeBusy = true;
+  const q = new URLSearchParams();
+  if (trScu.value) q.set("scu", trScu.value);
+  if (trNear.checked) q.set("near", "1");
+  if (trAll.checked) q.set("all", "1");
+  if (refresh) q.set("refresh", "1");
+  tradeKey = tradeContextKey(frame); tradeAt = Date.now();
+  try {
+    const r = await fetch("/api/trade?" + q, { cache: "no-store" });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || ("HTTP " + r.status));
+    renderTrade(d);
+  } catch (e) { $("tr-body").textContent = t("tr.error", { e: e.message }); $("tr-body").className = "bad"; }
+  tradeBusy = false;
+}
+function renderTrade(d) {
+  const body = $("tr-body");
+  body.className = "";
+  const ship = d.ship_full || d.ship;
+  $("tr-ctx").textContent = [
+    d.capital != null ? t("tr.capital", { v: fmtNum(d.capital) }) : null,
+    d.scu ? t("tr.hold", { v: d.scu }) + (ship ? " · " + ship : "") : (ship ? ship : null),
+    d.location && d.location.length ? d.location.join(" › ") : null,
+    t("tr.system", { s: d.system || t("tr.all_systems") }),
+  ].filter(Boolean).join(" · ");
+  trScu.placeholder = d.ship_scu ? String(d.ship_scu) : "SCU";
+  if (d.missing && d.missing.length) {
+    body.className = "muted";
+    body.textContent = d.missing.map((m) => t("tr.missing." + m, { ship: d.ship || "" })).join(" ");
+  } else if (!d.routes.length) {
+    body.className = "muted"; body.textContent = t("tr.none");
+  } else {
+    const rows = d.routes.map((r, i) => {
+      const flags = (r.stock_known ? "" : "?") + (r.demand_known ? "" : "*");
+      const other = r.buy_system !== r.sell_system;
+      return `<tr class="${r.age_hours > 48 ? "old" : ""}">
+        <td class="num hide-s">${i + 1}</td>
+        <td>${esc(r.commodity)}</td>
+        <td>${esc(r.buy_terminal)}${other ? ` <span class="where">${esc(r.buy_system)}</span>` : ""}<div class="where">${esc(t("tr.near." + r.near))}</div></td>
+        <td>${esc(r.sell_terminal)}${other ? ` <span class="where">${esc(r.sell_system)}</span>` : ""}</td>
+        <td class="num">${r.units}${flags}</td>
+        <td class="num hide-s">${fmtNum(r.investment)}</td>
+        <td class="num profit">${fmtNum(r.profit)}</td>
+        <td class="num hide-s">${esc(fmtAge(r.age_hours))}</td></tr>`;
+    }).join("");
+    body.innerHTML = `<table class="tr-table"><thead><tr><th class="hide-s">#</th><th>${esc(t("tr.c.commodity"))}</th>
+      <th>${esc(t("tr.c.buy"))}</th><th>${esc(t("tr.c.sell"))}</th><th class="num">SCU</th><th class="num hide-s">${esc(t("tr.c.invest"))}</th>
+      <th class="num">${esc(t("tr.c.profit"))}</th><th class="num hide-s">${esc(t("tr.c.age"))}</th></tr></thead><tbody>${rows}</tbody></table>`;
+  }
+  const mins = Math.max(0, Math.round((Date.now() / 1000 - d.fetched_at) / 60));
+  $("tr-foot").textContent = t("tr.foot", { s: d.source, m: mins }) + (d.stale && d.stale.length ? " " + t("tr.stale") : "")
+    + (d.live ? "" : " " + t("tr.no_game"));
+}
+$("tr-reload").onclick = () => loadTrade(true);
+trScu.addEventListener("change", () => { localStorage.setItem("sc_trade_scu", trScu.value); loadTrade(); });
+trNear.addEventListener("change", () => { localStorage.setItem("sc_trade_near", trNear.checked ? "1" : "0"); loadTrade(); });
+trAll.addEventListener("change", () => { localStorage.setItem("sc_trade_all", trAll.checked ? "1" : "0"); loadTrade(); });
+function tradeTick() {
+  if ($("view-trade").hidden) return;
+  const age = Date.now() - tradeAt;
+  if ((tradeContextKey(frame) !== tradeKey && age > 15000) || age > 300000) loadTrade();
+}
+setInterval(tradeTick, 5000);
+
 // ---------- Tabs ----------
 const RENDER = { flight: renderFlight, systems: renderSystems, onfoot: renderOnFoot };
-const TABS = ["overview", "flight", "systems", "onfoot"];
+const TABS = ["overview", "flight", "systems", "onfoot", "trade"];
 const TAB_ALIASES = { quantum: "flight", pilot: "onfoot" };  // frühere Tabs (bis 0.5.1): alte Links und gemerkte Tabs
 function showTab(id) {
   id = TAB_ALIASES[id] || id;
@@ -667,6 +777,7 @@ function showTab(id) {
   localStorage.setItem("sc_tab", id);
   if (location.hash !== "#" + id) history.replaceState(null, "", "#" + id);
   if (RENDER[id] && frame) RENDER[id](frame);
+  if (id === "trade") loadTrade();
 }
 document.querySelectorAll("#rail .tab[data-tab]").forEach((b) => { b.onclick = () => showTab(b.dataset.tab); });
 addEventListener("hashchange", () => showTab(location.hash.slice(1)));
