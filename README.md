@@ -33,6 +33,8 @@ Unofficial tools for the local **Star Citizen telemetry API** (`GameTelemetrySer
   estimated reward), locations, quantum jumps, deaths and CrimeStat. A statistics page in the panel shows the results.
 - **Performance logger:** records FPS, frame times, ping and server FPS. You give each run a label (for example a
   Proton version or a graphics setting) and compare runs.
+- **Trade routes:** suggests what to buy where and where to sell it, for your balance, your ship's cargo hold and
+  your location. Prices come from [UEX Corp](https://uexcorp.space) (reported by players).
 - Helpers: `check`, `actions`, `trigger`, `record`, and a **mock server** for testing without the game.
 
 **Status:** a hobby project. It has been used with the real game on Linux (Proton) and, by a tester, on Windows,
@@ -297,6 +299,31 @@ In both cases:
 Each sample is the game's own average over about one second. P1/P5 are percentiles of these one-second averages,
 not true "1 % lows". For fair comparisons, measure at the same place in a similar situation.
 
+## Trade routes
+
+```bash
+.venv/bin/verse-cockpit trade                          # balance, ship and location from the running game
+.venv/bin/verse-cockpit trade --near-first             # routes that start near you first
+.venv/bin/verse-cockpit trade --capital 250000 --ship "Cutlass Black" --at "Stanton > microTech > Port Tressler"
+.venv/bin/verse-cockpit trade --scu 96 --all-systems --max-age 24
+```
+
+With the game running, the command reads your balance, the ship you sit in and your location from the telemetry.
+Without the game, give `--capital` and `--ship` (or `--scu`), and optionally `--at`. It lists the most profitable
+routes in your current star system: commodity, where to buy and sell, how many SCU, investment, profit, the age of
+the prices and how close the buy terminal is to you. Each commodity and buy terminal appears once, with its best sell
+terminal.
+
+- **Data:** prices, terminals and ships come from the public [UEX Corp API](https://uexcorp.space). Players report
+  these prices, so they can be outdated or wrong: check them in the game before you buy. Prices older than 72 hours
+  are ignored (`--max-age`). The data is kept for 30 minutes in `data/cache/`; `--refresh` loads it again.
+- **Privacy:** the command downloads the complete price list and calculates on your computer. Your balance, ship and
+  location are never sent anywhere.
+- **Limits:** the amount you can buy is limited by cargo hold, money and the reported stock. `?` marks an unknown
+  stock, `*` an unknown demand at the sell terminal (the game may not take the whole load). The telemetry does not
+  report what is already in your hold: the command assumes it is empty. Flight distances are not included yet; the
+  "near" column only compares station, moon, planet and system.
+
 ## Testing without the game
 
 ```bash
@@ -333,6 +360,8 @@ GitHub Actions runs the same tests on Linux and Windows for every pull request a
   from it; the player name and player ID in the same lines are ignored.
 - `data/perf.sqlite` (performance logger) stores performance values, labels, notes, location and shard name.
 - Recordings from `verse-cockpit record` contain complete frames, including player name, location and balance.
+- `verse-cockpit trade` downloads public price data from UEX Corp and caches it in `data/cache/`. It sends no data
+  about you.
 - Data is kept until you delete it. To delete everything, remove the `data/` folder and
   `~/.local/state/verse-cockpit/`. `data/` and `.env` are excluded from git.
 - Run from the project folder (as described here), the tools keep their data in `data/` and read favorites from

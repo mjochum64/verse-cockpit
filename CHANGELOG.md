@@ -4,6 +4,17 @@ All notable changes to this project are documented here. Versions follow [Semant
 From 1.0.0 on, an incompatible change to the commands, `config/panel.toml` or the stored data raises the major
 version; support for a new game patch (new files in `proto/`) raises the minor version.
 
+## [Unreleased]
+
+### Added
+
+- **Trade routes:** `verse-cockpit trade` suggests what to buy where and where to sell it, for your balance, cargo hold
+  and location (read from the telemetry, or given with `--capital`, `--ship`/`--scu`, `--at`). Prices, terminals and
+  ships come from the public UEX Corp API, are cached for 30 minutes and filtered by age; the calculation runs
+  locally and sends nothing about you. Options: `--system`/`--all-systems`, `--max-age`, `--near-first`, `--limit`,
+  `--refresh`, `--offline`. In the Linux package, HTTPS falls back to the distribution's certificate bundle (the
+  bundled OpenSSL from the Ubuntu build machine looks in `/usr/lib/ssl`, which Arch, Fedora and others do not have).
+
 ## [1.1.0] – 2026-12-23
 
 Simple install: ready-made packages for Windows and Linux, no Python needed, and the passphrase is set up in the
@@ -339,6 +350,7 @@ First public release (beta).
 - The panel uses plain HTTP; use it only on a home network you trust.
 - Command-line output is in German.
 
+[Unreleased]: https://github.com/mjochum64/verse-cockpit/compare/v1.1.0...HEAD
 [1.1.0]: https://github.com/mjochum64/verse-cockpit/releases/tag/v1.1.0
 [1.0.0]: https://github.com/mjochum64/verse-cockpit/releases/tag/v1.0.0
 [0.5.1]: https://github.com/mjochum64/verse-cockpit/releases/tag/v0.5.1
