@@ -12,6 +12,7 @@ Einrichtung (/setup): Passphrase eintragen, nur gekoppelt und nur am Spiel-PC se
 """
 
 import asyncio
+import dataclasses
 import hmac
 import json
 import secrets
@@ -37,6 +38,8 @@ PIN_TTL = 300          # Sekunden, die eine PIN gilt
 PIN_MAX_ATTEMPTS = 5   # danach verfällt die PIN
 PIN_MIN_INTERVAL = 1.0  # Mindestabstand zwischen zwei Versuchen
 LOOPBACK = {"127.0.0.1", "::1", "::ffff:127.0.0.1"}
+TRADE_ROUTES = 12        # so viele Routen zeigt der Tab „Handel“
+TRADE_REFRESH_MIN = 60   # Sekunden zwischen zwei erzwungenen Neuladungen bei UEX
 PASSPHRASE_MAX = 512
 
 
@@ -157,6 +160,9 @@ class Panel:
         self.actions_error_code = ""
         self.contract_details: dict[int, dict] = {}  # revision → details (kommen nur 1× pro Revision)
         self.pairing = Pairing()
+        self.trade_cache: Path | None = None  # Zwischenspeicher der UEX-Daten (Handelsrouten)
+        self.trade_lock = asyncio.Lock()
+        self.trade_refreshed = 0.0
         self.lan_urls: list[str] = []  # Adressen für Tablet/Handy, zeigt die Einrichtung an
         self.passphrase_changed = asyncio.Event()  # gesetzt, wenn die Einrichtung eine neue Passphrase speichert
 
@@ -261,6 +267,35 @@ class Panel:
             return web.json_response({"error": f"Datenbank: {err}"}, status=503)
         return web.json_response({"data": data, "logging": self.logger is not None},
                                  headers={"Cache-Control": "no-store"})
+
+    async def trade_api(self, request: web.Request) -> web.Response:
+        """Handelsrouten für Kontostand, Schiff und Standort aus dem letzten Frame (Preise: UEX, lokal gerechnet)."""
+        if not self._authed(request):
+            return web.json_response({"error": "nicht gekoppelt"}, status=401)
+        from .. import trade
+        q = request.query
+
+        def number(name: str, high: int) -> int | None:
+            v = q.get(name, "")
+            return int(v) if v.isdigit() and 0 < int(v) <= high else None
+
+        refresh = q.get("refresh") == "1" and time.monotonic() - self.trade_refreshed > TRADE_REFRESH_MIN
+        async with self.trade_lock:  # gleichzeitige Anfragen laden die Daten nur einmal
+            try:
+                market = await asyncio.to_thread(trade.load_market, self.trade_cache or Path("."), refresh)
+            except trade.MarketError as err:
+                return web.json_response({"error": str(err)}, status=503)
+            if refresh:
+                self.trade_refreshed = time.monotonic()
+        ctx = trade.context_from_frame(self.frame)
+        capital = number("capital", 10**12)
+        res = trade.suggest(market, capital=capital if capital is not None else ctx.get("capital"),
+                            scu=number("scu", 100_000), ship=ctx.get("ship"), location=ctx.get("location", []),
+                            all_systems=q.get("all") == "1", near_first=q.get("near") == "1")
+        res["routes"] = [dataclasses.asdict(r) for r in res["routes"][:TRADE_ROUTES]]
+        res.update(source="UEX Corp (uexcorp.space)", fetched_at=min(market["fetched_at"].values()), stale=market["stale"],
+                   live=self.frame is not None)
+        return web.json_response(res, headers={"Cache-Control": "no-store"})
 
     async def session(self, request: web.Request) -> web.Response:
         return web.json_response({"ok": self._authed(request)}, status=200 if self._authed(request) else 401)
@@ -432,7 +467,8 @@ def _lan_ips() -> list[str]:
 
 
 async def run(client: TelemetryClient, host: str, port: int, token: str, favorites_path: Path,
-              session_db: Path, log: bool = False, game_dir: str | None = None, open_browser: bool = False) -> None:
+              session_db: Path, log: bool = False, game_dir: str | None = None, open_browser: bool = False,
+              trade_cache: Path | None = None) -> None:
     logger = None
     log_task = None
     if log:
@@ -448,6 +484,8 @@ async def run(client: TelemetryClient, host: str, port: int, token: str, favorit
     app.router.add_get("/i18n.js", panel.i18n)
     app.router.add_get("/stats", panel.stats_page)
     app.router.add_get("/api/stats/{what}", panel.stats_api)
+    app.router.add_get("/api/trade", panel.trade_api)
+    panel.trade_cache = trade_cache
     app.router.add_post("/pair/start", panel.pair_start)
     app.router.add_post("/pair/confirm", panel.pair_confirm)
     app.router.add_get("/setup", panel.setup_page)

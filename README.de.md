@@ -155,12 +155,13 @@ tippen. Die Schwellen stehen unter `[alarms]` in `config/panel.toml`; `0` schalt
 Schild-Alarme entfallen, solange die Schilde ausgeschaltet sind.
 
 **Tabs:** Die Leiste links (auf schmalen Bildschirmen oben) wechselt zwischen **Übersicht** (alles auf einer Seite),
-**Flug**, **Systeme** und **Zu Fuß**. Jeder Tab zeigt große Werte neben seinen Buttons. Der Flug-Tab umfasst auch
+**Flug**, **Systeme**, **Zu Fuß** und **Handel**. Jeder Tab zeigt große Werte neben seinen Buttons. Der Flug-Tab umfasst auch
 Quantum: Im NAV-Modus, beim Hochfahren des Quantum-Antriebs und im Sprung zeigt er Zustand, Ziel, Spool und
 Kalibrierung sowie die Zeit bis zur Ankunft. Eine Zeile oben zeigt, wo du bist und das nächste Ziel des verfolgten
 Auftrags. **Zu Fuß** zeigt Ort, Jurisdiktion, CrimeStat, den Auftrag und deine Vitalwerte, dazu Buttons für mobiGlas,
 Sternkarte, Helm, Lampe und Visier wischen sowie alle Emotes, die das Spiel anbietet (beschriftet wie die Chat-Befehle,
-z. B. `/wave`). Welche Favoriten in einem
+z. B. `/wave`). **Handel** zeigt Handelsrouten passend zu Kontostand, Schiff und Standort (siehe
+[Handelsrouten](#handelsrouten)). Welche Favoriten in einem
 Tab erscheinen, legt `tab` beim Favoriten in `config/panel.toml` fest, z. B. `tab = "flight"` oder
 `tab = ["flight", "systems"]`; die Übersicht zeigt immer alle. Die Tab-Namen `quantum` und `pilot` aus früheren
 Versionen funktionieren weiter und bedeuten `flight` und `onfoot`. Der gewählte Tab wird im Browser und in der Adresse
@@ -267,6 +268,10 @@ Die Daten liegen in `data/perf.sqlite`. Jedes Sample ist ein ~1-s-Mittelwert des
 Sekundenmittel, keine echten „1 % lows“. Für faire Vergleiche am selben Ort und in ähnlicher Situation messen.
 
 ## Handelsrouten
+
+Im Panel zeigt der Tab **Handel** die Routen für das Schiff, in dem du sitzt, deinen Kontostand und Standort und
+rechnet neu, wenn sich etwas davon ändert. Du kannst einen kleineren Frachtraum eintragen (etwa wenn schon etwas
+geladen ist), nahe Kauforte zuerst zeigen oder alle Systeme einbeziehen. In der Kommandozeile:
 
 ```bash
 .venv/bin/verse-cockpit trade                          # Kontostand, Schiff und Standort aus dem laufenden Spiel

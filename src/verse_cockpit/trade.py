@@ -240,6 +240,52 @@ def find_routes(market: dict, capital: float, scu: int, location: list[str] | No
     return routes
 
 
+# ---- Vorschlag für Befehl und Panel ------------------------------------------
+
+def context_from_frame(frame) -> dict:
+    """Kontostand, Standort und Schiff aus einem Telemetrie-Frame (Protobuf)."""
+    ctx: dict = {}
+    if frame is None:
+        return ctx
+    if frame.HasField("actor"):
+        st = frame.actor.state
+        ctx["capital"] = st.uec_balance
+        ctx["location"] = [l.display_name or l.id for l in st.location.hierarchy]
+    if frame.HasField("vehicle") and frame.vehicle.state.name:
+        ctx["ship"] = frame.vehicle.state.name
+    return ctx
+
+
+def suggest(market: dict, capital: float | None = None, scu: int | None = None, ship: str | None = None,
+            location: list[str] | None = None, system: str | None = None, all_systems: bool = False,
+            max_age_hours: float | None = 72, near_first: bool = False, ship_containers: bool = True,
+            now: float | None = None) -> dict:
+    """Routen samt den Angaben, aus denen sie berechnet wurden. "missing" nennt fehlende Angaben ("capital", "scu").
+
+    scu: Frachtraum von Hand (z. B. teilweise beladen); sonst der des Schiffs. ship_containers: die Containergrößen
+    des Schiffs beachten (nur sinnvoll, wenn der Frachtraum zum Schiff gehört).
+    """
+    location = location or []
+    vehicle = find_vehicle(market["vehicles"], ship) if ship else None
+    ship_scu = int(vehicle["scu"]) if vehicle and vehicle.get("scu") else None
+    hold = scu if scu else ship_scu
+    result = {"capital": capital, "scu": hold, "ship": ship, "ship_full": vehicle["name_full"] if vehicle else None,
+              "ship_scu": ship_scu, "location": location, "system": None, "routes": [], "missing": []}
+    if capital is None:
+        result["missing"].append("capital")
+    if not hold:
+        result["missing"].append("scu")
+    if result["missing"]:
+        return result
+    result["system"] = None if all_systems else (system or location_system(market["terminals"], location))
+    containers = _sizes(vehicle.get("container_sizes")) if vehicle and ship_containers else None
+    routes = find_routes(market, capital, hold, location, result["system"], containers, max_age_hours, now=now)
+    if near_first:
+        routes.sort(key=lambda r: (-r.near, -r.profit))
+    result["routes"] = routes
+    return result
+
+
 # ---- Ausgabe ------------------------------------------------------------------
 
 def _money(v: float) -> str:
