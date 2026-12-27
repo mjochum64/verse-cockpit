@@ -269,6 +269,12 @@ Sekundenmittel, keine echten „1 % lows“. Für faire Vergleiche am selben Ort
 
 ## Handelsrouten
 
+<p align="center">
+  <img src="docs/images/trade-desktop.png" alt="Tab „Handel“ im Desktop-Browser" width="68%">
+  <img src="docs/images/trade-phone.png" alt="Tab „Handel“ auf dem Handy" width="23%">
+</p>
+<p align="center"><sub>Eingebauter Mock-Server (Cutlass Black bei Daymar) mit echten UEX-Preisen von Dezember 2026; Oberfläche auf Englisch.</sub></p>
+
 Im Panel zeigt der Tab **Handel** die Routen für das Schiff, in dem du sitzt, deinen Kontostand und Standort und
 rechnet neu, wenn sich etwas davon ändert. Du kannst einen kleineren Frachtraum eintragen (etwa wenn schon etwas
 geladen ist), nahe Kauforte zuerst zeigen oder alle Systeme einbeziehen. In der Kommandozeile:

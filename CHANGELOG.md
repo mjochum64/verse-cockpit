@@ -6,6 +6,13 @@ version; support for a new game patch (new files in `proto/`) raises the minor v
 
 ## [Unreleased]
 
+## [1.2.0] – 2026-12-27
+
+Trade routes: what to buy where and where to sell it, for your balance, your ship and your location, in the panel and
+on the command line.
+
+**Compatible with:** Star Citizen Alpha 5.0.0, SDK release `sc-5.0.4`, schema `sc.game.telemetry.v1` (unchanged).
+
 ### Added
 
 - **Trade routes:** `verse-cockpit trade` suggests what to buy where and where to sell it, for your balance, cargo hold
@@ -353,7 +360,8 @@ First public release (beta).
 - The panel uses plain HTTP; use it only on a home network you trust.
 - Command-line output is in German.
 
-[Unreleased]: https://github.com/mjochum64/verse-cockpit/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/mjochum64/verse-cockpit/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/mjochum64/verse-cockpit/releases/tag/v1.2.0
 [1.1.0]: https://github.com/mjochum64/verse-cockpit/releases/tag/v1.1.0
 [1.0.0]: https://github.com/mjochum64/verse-cockpit/releases/tag/v1.0.0
 [0.5.1]: https://github.com/mjochum64/verse-cockpit/releases/tag/v0.5.1
